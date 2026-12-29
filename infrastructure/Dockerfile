@@ -1,3 +1,13 @@
+# Build the upstream release independently of the retired Docker Hub image.
+FROM golang:1.25-bookworm AS minio-build
+RUN CGO_ENABLED=0 GOMAXPROCS=2 go install -ldflags="-s -w" github.com/minio/minio@RELEASE.2025-10-15T17-29-55Z
+FROM alpine:3.22 AS store
+COPY --from=minio-build /go/bin/minio /usr/local/bin/minio
+RUN mkdir -p /data /home/minio && chown 10001:10001 /data /home/minio
+ENV HOME=/home/minio
+USER 10001:10001
+ENTRYPOINT ["minio"]
+
 FROM rust:1.96-bookworm AS core
 WORKDIR /qf
 COPY Cargo.toml Cargo.lock ./

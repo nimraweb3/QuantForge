@@ -31,12 +31,17 @@ services:
       interval: 5s
       retries: 30
   store:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    build: {<<: *build, target: store}
     command: server /data
     environment:
       MINIO_ROOT_USER: quantforge
       MINIO_ROOT_PASSWORD: ${STORE_SECRET:?set STORE_SECRET}
     volumes: ["objects:/data"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
   api:
     build: {<<: *build, target: api}
     environment: *db
@@ -56,7 +61,7 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
       analytics: {condition: service_healthy}
-      store: {condition: service_started}
+      store: {condition: service_healthy}
   terminal:
     build: {<<: *build, target: terminal}
     ports: ["127.0.0.1:3000:3000"]

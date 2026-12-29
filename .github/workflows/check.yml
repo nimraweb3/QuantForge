@@ -1,5 +1,8 @@
 name: QuantForge
 on: [push, pull_request]
+concurrency:
+  group: quantforge-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -36,4 +39,4 @@ jobs:
           docker compose logs --tail 40 worker api terminal
           exit 1
       - if: always()
-        run: docker compose down
+        run: docker compose down --volumes
