@@ -10,7 +10,7 @@ Local quantitative research alpha for reproducible, long-only spot simulations. 
 
 ## Start offline
 
-Install Rust with a working linker and Python 3.12. The core uses only their standard libraries. From the repository root run
+Install Rust with a working linker and Python 3.12. The core uses only their standard libraries. On Windows double-click [Start-QuantForge.cmd](Start-QuantForge.cmd). Alternatively, from the repository root run
 
 ```sh
 python demo.py --open
