@@ -1,12 +1,16 @@
 <script lang="ts">
  import {onMount} from 'svelte'
- import {init,getInstanceByDom} from 'echarts'
+ import {init,getInstanceByDom,connect} from 'echarts'
  onMount(()=>{
   let dispose=()=>{}
   Object.assign(window,{
    qfChart(el:HTMLElement,series:[string,string,number[]][],times:string[],fmt:(n:number)=>string,height:number){
     getInstanceByDom(el)?.dispose();el.style.height=height+'px'
     const instance=init(el,undefined,{renderer:'canvas'})
+    if(['equity','dd'].includes(el.id)){
+     instance.group='performance'
+     connect('performance')
+    }
     const observer=new ResizeObserver(()=>{if(el.isConnected&&!instance.isDisposed())instance.resize();else{observer.disconnect();instance.dispose()}})
     observer.observe(el)
     instance.setOption({

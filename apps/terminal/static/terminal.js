@@ -39,16 +39,17 @@ function chart(id,series,times,format=usd,height=245,candles=null){
  const w=Math.max(260,el.clientWidth),h=height,n=times.length
  const vals=candles?candles.flatMap(b=>[+b.high_ticks,+b.low_ticks]):series.flatMap(s=>s[2])
  const low=Math.min(...vals),high=Math.max(...vals),span=high-low||1
- const x=i=>65+i*(w-90)/Math.max(1,n-1),y=v=>12+(high-v)*(h-42)/span
+ const x=i=>68+i*(w-96)/Math.max(1,n-1),y=v=>12+(high-v)*(h-42)/span
  let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${id} time series"><defs><linearGradient id="${id}g" x2="0" y2="1"><stop stop-color="${series[0][1]}" stop-opacity=".21"/><stop offset="1" stop-color="${series[0][1]}" stop-opacity=".01"/></linearGradient></defs>`
  for(let i=0;i<=4;i++){
+  if(h<145&&i%2)continue
   let v=high-i*span/4
-  svg+=`<path stroke="#29394b" stroke-dasharray="3 4" d="M65 ${y(v)}H${w-20}"/><text y="${y(v)+4}" x="0">${format(v).replace(/\.00$/,'')}</text>`
+  svg+=`<path stroke="#29394b" stroke-dasharray="3 4" d="M65 ${y(v)}H${w-20}"/><text y="${y(v)+4}" x="0">${format===usd?usd(Math.round(v/100)*100).split('.')[0]:format(v)}</text>`
  }
  const ticks=w<550?3:7
  for(let i=0;i<ticks;i++){
   let j=Math.round(i*(n-1)/(ticks-1))
-  svg+=`<text x="${x(j)}" y="${h-6}" text-anchor="middle">${date(times[j]).slice(0,n>48?5:11)}</text>`
+  svg+=`<text x="${x(j)}" y="${h-6}" text-anchor="middle">${n>48?new Date(Number(times[j])/1e6).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}):date(times[j]).slice(6)}</text>`
  }
  if(candles) candles.forEach((b,i)=>{
   const color=+b.close_ticks>=+b.open_ticks?mint:pink
@@ -59,15 +60,24 @@ function chart(id,series,times,format=usd,height=245,candles=null){
   if(!j)svg+=`<path d="${line}V${h-30}H65Z" fill="url(#${id}g)"/>`
   svg+=`<path d="${line}" stroke="${color}" fill="none" stroke-width="${j?1.4:2}" ${j?'stroke-dasharray="5 3"':''}/>`
  })
- el.innerHTML=svg+'<path id="cursor" stroke="#8299aa"/></svg><output hidden></output>'
- const out=el.querySelector('output'),cursor=el.querySelector('path:last-child#cursor')
- el.onpointermove=e=>{
-  const i=Math.max(0,Math.min(n-1,Math.round((e.clientX-el.getBoundingClientRect().left-65)*(n-1)/(w-90))))
+ el.innerHTML=svg+'<path class="cursor" stroke="#8299aa"/></svg><output hidden></output>'
+ const out=el.querySelector('output'),cursor=el.querySelector('path.cursor')
+ const synced = ['equity','dd'].includes(id)
+ function highlight(i){
   cursor.setAttribute('d',`M${x(i)} 8V${h-30}`)
-  out.hidden=false;out.style.left=Math.max(0,Math.min(w-205,x(i)+6))+'px'
+  out.hidden=false
+  out.style.left=Math.max(0,Math.min(w-205,x(i)+6))+'px'
   out.innerHTML=date(times[i])+' UTC'+series.map(([k,c,d])=>`<br><span style="color:${c}">${k} &nbsp; ${format(d[i])}</span>`).join('')
  }
- el.onpointerleave=()=>{out.hidden=true;cursor.removeAttribute('d')}
+ el.highlight=highlight
+ el.reset=()=>{out.hidden=true;cursor.removeAttribute('d')}
+ const peer=()=>synced?$(id==='dd'?'#equity':'#dd'):null
+ el.onpointermove=e=>{
+  const i=Math.max(0,Math.min(n-1,Math.round((e.clientX-el.getBoundingClientRect().left-68)*(n-1)/(w-96))))
+  highlight(i)
+  peer()?.highlight?.(i)
+ }
+ el.onpointerleave=()=>{el.reset();peer()?.reset?.()}
 }
 const legend=series=>'<div class="keys">'+series.map(([key,color])=>`<span><i style="background:${color}"></i>${key}</span>`).join('')+'</div>'
 function overview(){
