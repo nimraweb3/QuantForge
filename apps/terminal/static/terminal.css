@@ -330,3 +330,14 @@ header .actions :is(.btn,.primary){height:36px;padding:0 14px;font-size:13px;gap
  .surfaceFoot{font-size:10px}
  .logo{font-size:15px}
 }
+
+.surfaceModal{width:min(1220px,96vw);max-width:none;border:1px solid #45405d;background:radial-gradient(ellipse at 50% 60%,#251d3c,#121119);border-radius:18px;color:var(--ink);padding:0}
+.surfaceModal::backdrop{background:#06060ce0;backdrop-filter:blur(6px)}
+.surfaceModal .terrain{height:min(80dvh,740px);min-height:420px;--note:90px}
+.surfaceModal #mountain{height:calc(100% - 110px - var(--note));top:60px}
+.surfaceModal .surfaceFoot{bottom:var(--note);font-size:13px}
+.method{position:absolute;bottom:0;left:4%;right:4%;height:calc(var(--note) - 12px);font-size:13px;line-height:1.55;color:#b7b6c9;border-top:1px solid var(--line);padding:12px 0;overflow:auto}
+@media(max-width:840px){
+ .surfaceModal .terrain{--note:150px}
+ .surfaceModal .surfaceFoot,.method{font-size:12px}
+}

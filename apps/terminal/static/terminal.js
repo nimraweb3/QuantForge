@@ -542,23 +542,46 @@ async function home(){
  <div class="tagline"><i></i> SELECTED BACKTEST</div>
  <h2>${label(run.spec)}</h2>
  <div class="symbol">SYN/USD <em>/</em> 1h <em>/</em> ${run.spec.fee/100} bp fee</div>
- <div class="value">${usd(net)}</div>
+ <div class="value" title="Ending equity">${usd(net)}</div>
  <div class="change ${tone(m.net)}">${pct(m.net)} <span>${usd(net-run.spec.cash)} P&L</span></div>
  <a class="openRun" href="#runs/${id}">View backtest ${glyph('M4 12h16m-6-6 6 6-6 6')}</a>
  </div>
  <div class="terrain">
- <div class="surfaceHead"><strong>Volatility surface</strong><select aria-label="Lookback hours" id="window">${[12,24,36,48,60,72].map(n=>`<option value="${n}" ${n===24?'selected':''}>${n}h</option>`).join('')}</select><button id="motion" aria-label="Play surface">${glyph('M7 4v16l12-8z')}</button></div>
+ <div class="surfaceHead"><strong>Volatility surface</strong><select aria-label="Lookback hours" id="window">${[12,24,36,48,60,72].map(n=>`<option value="${n}" ${n===24?'selected':''}>${n}h</option>`).join('')}</select><button id="expand" aria-label="Expand volatility surface">${glyph('M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5')}</button><button id="motion" aria-label="Play surface">${glyph('M7 4v16l12-8z')}</button></div>
  <canvas id="mountain" tabindex="0" aria-label="Hourly log return volatility by date and lookback. Use arrow keys to inspect time."></canvas>
  <div class="surfaceFoot"><span class="scale">Low <i></i> High</span><span id="sample"></span></div>
+ <div class="method" hidden>Time runs left to right. Lookbacks range from 72 hours at the back to 12 at the front. Height shows hourly log-return volatility. The mesh uses a centered 35-hour triangular smoother for display. The highlighted reading uses the exact trailing window. Move across the surface or use the arrow keys.</div>
  </div>
  </section>
- <section class="numbers">${[['Sharpe ratio',m.sharpe?.toFixed(2)??'—'],['Max drawdown',pct(m.drawdown)],['Annualized vol.',m.volatility==null?'—':pct(m.volatility)],['Total fills',m.fills],['Fees paid',usd(m.fees)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</section>
+ <section class="numbers">${[['Sharpe ratio',m.sharpe?.toFixed(2)??'—'],['Max drawdown',pct(m.drawdown)],['Annualized vol.',m.volatility==null?'—':(100*m.volatility).toFixed(2)+'%'],['Total fills',m.fills],['Fees paid',usd(m.fees)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</section>
  <div class="recent"><h2>Backtests <span>${runs.length}</span></h2><a href="#compare/${id}">Compare runs ${glyph('M6 18 18 6M6 6h12v12')}</a></div>
  <div class="runlist"></div>`
  const scene=mountain($('#mountain'),bars,(time,n,v)=>{
   $('#sample').textContent=date(time)+' UTC  /  '+v.toFixed(3)+'%'
  })
- disposeScene=scene.stop
+ const terrain=$('.terrain'),expand=$('#expand')
+ const modal=document.createElement('dialog')
+ modal.className='surfaceModal'
+ modal.setAttribute('aria-label','Volatility surface detail')
+ frame.append(modal)
+ const reset=()=>{
+  $('.vista').append(terrain)
+  $('.method').hidden=true
+  expand.setAttribute('aria-label','Expand volatility surface')
+  expand.innerHTML=glyph('M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5')
+  expand.focus({preventScroll:true})
+ }
+ modal.onclose=()=>{if(frame.isConnected)reset()}
+ expand.onclick=()=>{
+  if(modal.open)return modal.close()
+  modal.append(terrain)
+  $('.method').hidden=false
+  expand.setAttribute('aria-label','Close surface')
+  expand.innerHTML=glyph('M5 5l14 14M19 5 5 19')
+  modal.showModal()
+  $('#mountain').focus()
+ }
+ disposeScene=()=>{scene.stop();modal.onclose=null;modal.remove()}
  $('#window').onchange=e=>scene.lookback(+e.target.value)
  $('#motion').onclick=e=>{
   const playing=scene.toggle()
