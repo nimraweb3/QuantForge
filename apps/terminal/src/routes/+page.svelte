@@ -1,13 +1,13 @@
 <script lang="ts">
  import {onMount} from 'svelte'
- import {init} from 'echarts'
+ import {init,getInstanceByDom} from 'echarts'
  onMount(()=>{
   let dispose=()=>{}
   Object.assign(window,{
    qfChart(el:HTMLElement,series:[string,string,number[]][],times:string[],fmt:(n:number)=>string,height:number){
-    el.style.height=height+'px'
+    getInstanceByDom(el)?.dispose();el.style.height=height+'px'
     const instance=init(el,undefined,{renderer:'canvas'})
-    const observer=new ResizeObserver(()=>{if(el.isConnected)instance.resize();else{observer.disconnect();instance.dispose()}})
+    const observer=new ResizeObserver(()=>{if(el.isConnected&&!instance.isDisposed())instance.resize();else{observer.disconnect();instance.dispose()}})
     observer.observe(el)
     instance.setOption({
      grid:{left:88,top:8,bottom:25,right:15},

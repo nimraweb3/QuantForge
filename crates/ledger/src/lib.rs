@@ -20,7 +20,13 @@ impl Account {
         assert_eq!((self.reserved, self.held), (0, 0));
         if buy {
             let v = value(p, q);
-            let worst = v + fee(v, ppm) + if ppm > 0 { (q / 2) as i128 } else { 0 };
+            // Each lot can cause at most one half-cent rounding increment.
+            let worst_fee = if ppm == 0 {
+                0
+            } else {
+                (v * i128::from(ppm) + 500000 * i128::from(q)) / 1000000
+            };
+            let worst = v + worst_fee;
             if worst > self.cash {
                 return false;
             }
@@ -68,4 +74,23 @@ fn golden() {
     assert_eq!(a.fill(true, 10002, 2, 1000), 20);
     assert_eq!((a.cash, a.lots, a.basis, a.reserved), (79976, 2, 20004, 0));
     assert!(!a.reserve(false, 10000, 3, 1000));
+}
+#[test]
+fn split_reservations_survive_rounding() {
+    for p in 1..300 {
+        for ppm in [0, 1000, 5000, 50000] {
+            let mut a = Account {
+                cash: 100000,
+                ..Default::default()
+            };
+            assert!(a.reserve(true, p, 11, ppm));
+            a.cash = a.reserved;
+            for remaining in (1..=11).rev() {
+                a.fill(true, p, 1, ppm);
+                if remaining > 1 {
+                    assert!(a.reserve(true, p, remaining - 1, ppm))
+                }
+            }
+        }
+    }
 }

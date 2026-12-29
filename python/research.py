@@ -13,7 +13,7 @@ import uuid
 import zipfile
 
 DATA = Path("fixtures/synthetic")
-RUNS = Path(os.getenv("QF_RUNS", ".local/runs"))
+RUNS = Path(os.getenv("QF_RUNS", ".local/runs-v2"))
 BIN = Path("target/release/runner" + (".exe" if os.name == "nt" else ""))
 MANIFEST = json.loads((DATA/"manifest.json").read_bytes())
 DEFAULT = dict(strategy="sma", fast=10, slow=30, cash=1000000, fee=1000, slip=200,

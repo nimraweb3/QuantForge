@@ -3,11 +3,11 @@
   "dataset": "77fc11b853302a0afc58fcd68bf52512b41625abd5a0c4647d9faa33d13a866e",
   "workload": "One million hourly bars cycling fixture prices; monotonic time; SMA 10/30; journal sink; no disk or ingestion. Same process, first sample included.",
   "microseconds": [
-    14018,
-    14403,
-    14023,
-    14343,
-    14414
+    14182,
+    14393,
+    14191,
+    14640,
+    13972
   ],
-  "median_bars_per_second": 69720421
+  "median_bars_per_second": 70467198
 }
