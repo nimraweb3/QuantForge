@@ -93,3 +93,8 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.65px;color:var(--dim)
  .legendRow .muted{display:none}
  select{max-width:245px}
 }
+
+.filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 0}
+.filters input{min-width:0;width:235px;max-width:100%}
+.filters button{margin-left:auto}
+.scroll .edit:hover{text-decoration:underline}

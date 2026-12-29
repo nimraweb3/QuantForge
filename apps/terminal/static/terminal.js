@@ -101,7 +101,7 @@ function overview(){
    </section>
    <section class="report">
     <h2>Run summary</h2>
-    <dl>${rows([['Starting cash',usd(s.cash)],['Net P&L',`<span class="${tone(change)}">${change>0?'+':''}${usd(change)}</span>`],['Sharpe ratio',m.sharpe?.toFixed(2)??'—'],['Volatility',pct(m.volatility)],['Turnover',m.turnover.toFixed(2)+'×']])}</dl>
+    <dl>${rows([['Starting cash',usd(s.cash)],['Net P&L',`<span class="${tone(change)}">${change>0?'+':''}${usd(change)}</span>`],['Sharpe ratio',m.sharpe?.toFixed(2)??'—'],['Volatility',pct(m.volatility).replace('+','')],['Turnover',m.turnover.toFixed(2)+'×']])}</dl>
     <div class="flex"><h3>Daily returns</h3><span class="muted">${daily.filter(v=>v>0).length} up days</span></div>
     <div class="days">${days}</div>
     <div class="flex"><h3>Execution</h3><a class="edit" href="#strategies/${run.run_id}">Edit inputs</a></div>
@@ -125,14 +125,62 @@ function overview(){
  }
  ranges.forEach(btn=>btn.onclick=()=>redraw(+btn.dataset.days))
  redraw(31)
- const buttons=document.querySelectorAll('.tabs button')
- buttons.forEach((b,i)=>b.onclick=()=>{
-  buttons.forEach(x=>x.classList.toggle('chosen',x===b))
-  $('#details').innerHTML=i>=3?'<pre>'+JSON.stringify(i===3?s:{...run,events:undefined},null,2)+'</pre>':
-   i===2?table(['UTC','Lots','Cash','Reserved','NAV'],marks.map(r=>[date(r.event_ns),r.position,usd(r.cash_atoms),usd(r.reserved),usd(r.nav_atoms)])):
-   table(['Time · UTC','Order','Event','Side','Price / limit','Lots','Fee','Balance'],run.events.filter(r=>i?r.kind!=='mark'&&r.kind!=='fill':r.kind==='fill').map(r=>[date(r.event_ns),r.order_id,r.kind,`<span class="${r.side==='buy'?'gain':'loss'}">${r.side}</span>`,usd(r.price_ticks),r.quantity_lots,usd(r.fee_atoms),usd(r.cash_atoms)]))
- })
- buttons[0].click()
+ const tabs=document.querySelectorAll('.tabs button')
+ const details=$('#details')
+ function showLedger(index){
+  tabs.forEach((btn,i)=>{
+   btn.classList.toggle('chosen',i===index)
+   btn.setAttribute('aria-pressed',String(i===index))
+  })
+  if(index===4){
+   const pre=document.createElement('pre')
+   pre.textContent=JSON.stringify({...run,events:undefined},null,2)
+   details.replaceChildren(pre)
+   return
+  }
+  if(index===3){
+   details.innerHTML=table(['Setting','Value'],[
+    ['Strategy',label(s)],['Starting cash',usd(s.cash)],['Position size',s.lots+' lots'],
+    ['Fee',s.fee/100+' bp'],['Slippage',s.slip/100+' bp'],['Participation',s.cap/10000+'%'],
+    ['Latency',s.latency/1e6+' ms'],['Time in force',s.tif.toUpperCase()]
+   ])
+   return
+  }
+  const events=run.events.map((event,i)=>({...event,i})).filter(e=>
+   index===0?e.kind==='fill':index===1?!['mark','fill'].includes(e.kind):e.kind==='mark')
+  details.innerHTML=`<div class="filters">
+   <input type="search" placeholder="Search time, side or order" aria-label="Filter ledger">
+   ${index!==2?'<select aria-label="Side"><option value="">Both sides</option><option value="buy">Buys</option><option value="sell">Sells</option></select>':''}
+   <span class="muted" aria-live="polite"></span>
+   <button id="sort">Newest first</button>
+  </div><div id="records"></div>`
+  const input=details.querySelector('input'),side=details.querySelector('select')
+  let newest=true
+  function filter(){
+   const query=input.value.trim().toLowerCase()
+   const visible=events.filter(e=>(!side?.value||e.side===side.value)&&
+    [date(e.event_ns),e.side,'#'+e.order_id,e.kind].some(v=>v.includes(query)))
+   if(newest)visible.reverse()
+   details.querySelector('.muted').textContent=visible.length+' of '+events.length
+   const head=index===2?['Time · UTC','Lots','Cash','Reserved','NAV','Event']:
+    ['Time · UTC','Order','Event','Side','Price / limit','Lots','Fee','Cash','Inspect']
+   $('#records').innerHTML=table(head,visible.map(e=>{
+    const replay=`<a href="#replay/${run.run_id}/${e.i}" class="edit">Replay</a>`
+    return index===2?[date(e.event_ns),e.position,usd(e.cash_atoms),usd(e.reserved),usd(e.nav_atoms),replay]:
+     [date(e.event_ns),'#'+e.order_id,e.kind,`<span class="${e.side==='buy'?'gain':'loss'}">${e.side}</span>`,usd(e.price_ticks),e.quantity_lots,usd(e.fee_atoms),usd(e.cash_atoms),replay]
+   }))
+  }
+  input.oninput=filter
+  if(side)side.onchange=filter
+  $('#sort').onclick=()=>{
+   newest=!newest
+   $('#sort').textContent=newest?'Newest first':'Oldest first'
+   filter()
+  }
+  filter()
+ }
+ tabs.forEach((btn,i)=>btn.onclick=()=>showLedger(i))
+ showLedger(0)
 }
 function market(){
  $('.body').innerHTML=title('Market data','SYN/USD · Synthetic spot · UTC')+stats([['Hourly bars',bars.length],['Gaps',run.dataset.gaps.length],['Tick','$0.01'],['Source','Seed 42']])+panel('<div class="flex"><h2>OHLC · 72 hours</h2><span id="window"></span></div><div id="market" class="chart"></div><input id="offset" aria-label="Start hour" type="range" min="0" max="672" value="0"><div id="rows"></div>')+panel('<h2>Dataset manifest</h2><pre>'+JSON.stringify(run.dataset,null,2)+'</pre>')
@@ -157,6 +205,7 @@ async function compare(){
 function replay(){
  $('.body').innerHTML=title('Event replay','Simulated bar journal · chronological events · UTC','<button id="play">Play</button><button id="step">Step →</button><select id="speed"><option value="500">1×</option><option value="100">5×</option><option value="25">20×</option></select>')+panel(`<input aria-label="Event" type="range" min="0" value="0" max="${run.events.length-1}" id="seek"><div id="tape"></div>`)
  const seek=$('#seek')
+ seek.value=Number(location.hash.split('/')[2])||0
  seek.oninput=()=>{
   const i=+seek.value,r=run.events[i]
   $('#tape').innerHTML=stats([['Event',i+1],['Time',date(r.event_ns)],['Position',r.position],['Cash',usd(r.cash_atoms)],['Reserved',usd(r.reserved)]])+table(['UTC','Event','Order','Side','Price','Lots','Balance'],run.events.slice(Math.max(0,i-11),i+1).reverse().map(e=>[date(e.event_ns),e.kind,e.order_id,e.side,usd(e.price_ticks),e.quantity_lots,usd(e.cash_atoms)]))
