@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "dataset_id": "a341be11-a35a-4783-a110-e6ea6aa57782",
+  "source": "synthetic seed 42",
+  "license": "project-generated",
+  "symbol": "SYN/USD",
+  "instrument_id": "10",
+  "interval_s": 3600,
+  "calendar": "24/7 UTC",
+  "tick": "0.01",
+  "lot": "1",
+  "start_ns": "1704067200000000000",
+  "end_ns": "1706745600000000000",
+  "rows": 744,
+  "gaps": [],
+  "sha256": "77fc11b853302a0afc58fcd68bf52512b41625abd5a0c4647d9faa33d13a866e"
+}
