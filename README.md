@@ -66,11 +66,25 @@ python benchmarks/run.py
 
 With Playwright and Chromium installed run `node tests/browser.cjs`. Set QF_CHROME=1 to use installed Chrome. It bridges requests to the real offline HTTP handler over standard input. This checks page behavior independently of socket transport. Use `uv run python tests/columnar.py` for the optional research suite. The [benchmark](benchmarks/local.json) is a five-sample compute-only measurement with a discarded journal. It excludes file reads, CSV formatting to disk, databases and HTTP. Compiler optimizations can eliminate discarded work.
 
+## Inspect matching and allocation
+
+**Book** replays a separate Rust FIFO session. The first 32 limit orders seed the book. Scrub through 240 further submissions at 100 ms intervals. Depth shows the best ten levels on each side. Imbalance is bid lots minus ask lots divided by total displayed lots. The tape identifies resting and incoming orders. Rebuild the source stream with `cargo run --locked --example depth`. CI compares every frame with the fixture.
+
+![Order book and incoming trade tape](docs/book.png)
+
+**Portfolio** uses two aligned strategy runs on the same instrument. Choose the number of training days to estimate a long-only minimum-variance allocation from hourly returns. The next hourly return is excluded. The two sleeves then drift without rebalancing. Compare the result with equal weights and individual strategies. Save analysis includes both run IDs, canonical hashes, training size and the held-out return curves. Repeatedly choosing a split based on the displayed results introduces selection bias.
+
+![Portfolio training and evaluation](docs/portfolio.png)
+
+## Reproduce a downloaded run
+
+After building the release runner, use `python python/verify.py path/to/export.zip`. This checks archive membership and hashes before running the specification against the local dataset in a temporary workspace. It compares the event journal, derived CSVs, metrics and canonical digest. The binary hash is reported separately because builds may differ across hosts. Optional outputs that the local configuration does not regenerate are listed under `checksum_only`. Authorship requires separate verification.
+
 ## Release boundaries
 
-Use only on a trusted local computer. No public deployment. The service stack is single-workspace, with development credentials, no OIDC, tenant RLS, signed URLs or full quotas. No external provider access, arbitrary strategy execution or licensed L2 data. The matching library is separate from candle replay and has no funds engine, amend path or interactive depth UI. External Arrow signals are exported for analysis only. Current runs use one fixed instrument and window. Progress uses polling. The Python optimizer and research modules are callable separately. The UI uses hash navigation and a shared JavaScript renderer, with SVG offline and ECharts and Monaco in service mode.
+Use only on a trusted local computer. No public deployment. The service stack is single-workspace, with development credentials, no OIDC, tenant RLS, signed URLs or full quotas. No external provider access, arbitrary strategy execution or licensed L2 data. The matching library is separate from candle replay and has no linked funds engine or amend path. External Arrow signals are exported for analysis only. Current runs use one fixed instrument and window. Progress uses polling. The Python optimizer and research modules are callable separately. The UI uses hash navigation and a shared JavaScript renderer, with SVG offline and ECharts and Monaco in service mode.
 
-Remaining blueprint gates include full service integration tests, locked service dependencies and image digests, tenant isolation, fault injection, checkpoint recovery, Arrow ingestion, broader factor and portfolio UI, provider-backed agents, book replay and tested restore procedures. Distributed streaming, orchestration and infrastructure automation remain conditional on scale.
+Remaining blueprint gates include full service integration tests, locked service dependencies and image digests, tenant isolation, fault injection, checkpoint recovery, Arrow ingestion, multi-asset optimization, provider-backed agents, historical book ingestion and tested restore procedures. Distributed streaming, orchestration and infrastructure automation remain conditional on scale.
 
 ## Publishing
 
