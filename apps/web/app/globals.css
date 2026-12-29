@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@source "../components";
+:root{--sky:#1261e9;--navy:#0b1b38;--line:#263853;--dim:#9eafc8;--blue:#8bbcff;--green:#65e0bf;--red:#ff8c89}
+body{margin:0;background:#061124;color:#eff5ff;font:14px Arial,sans-serif;font-variant-numeric:tabular-nums}
+button,a,select,input[type=range],summary{cursor:pointer}
+button,a{transition:color .16s,background .16s}
+:focus-visible{outline:2px solid #519aff;outline-offset:3px}
+a{text-decoration:none;color:inherit}
+button,select,input,.btn{font:inherit;color:inherit;border:1px solid #334c6d;border-radius:7px;background:#11223d;padding:8px 12px}
+button:hover,.btn:hover{background:#1d3c69}
+.primary{display:inline-flex;align-items:center;gap:8px;color:#061632;background:#98c5ff;padding:10px 16px;border:0;border-radius:7px;font-weight:600}
+.primary:hover{background:#c9e1ff}
+.login{display:grid;place-items:center;min-height:100dvh}
+.login form{display:grid;gap:20px;width:min(380px,90vw)}
+.login h1{font-size:36px;letter-spacing:-2px}
+.login input{display:block;margin-top:8px;width:100%}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
