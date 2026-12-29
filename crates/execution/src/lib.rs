@@ -98,3 +98,29 @@ fn priority() {
     assert!(b.cancel(2));
     assert!(!b.cancel(2));
 }
+
+impl Book {
+    /// Best first, with aggregate lots and number of resting orders.
+    pub fn depth(&self, buy: bool, n: usize) -> Vec<(i64, i128, usize)> {
+        self.levels[buy as usize]
+            .iter()
+            .take(n)
+            .map(|(p, q)| (p.abs(), q.iter().map(|v| i128::from(v.2)).sum(), q.len()))
+            .collect()
+    }
+}
+#[test]
+fn depth_tracks_partial_sweep_and_cancel() {
+    let mut b = Book::default();
+    for (i, p) in [(1, 90), (2, 92), (3, 92)] {
+        b.submit(i, i, true, p, 5, false).unwrap();
+    }
+    assert_eq!(b.depth(true, 1), [(92, 10, 2)]);
+    assert_eq!(b.submit(4, 3, false, 89, 12, false).unwrap(), [(2, 92, 5)]);
+    assert_eq!(b.depth(true, 2), [(92, 5, 1), (90, 5, 1)]);
+    assert!(b.depth(false, 1).is_empty());
+    assert!(b.cancel(3));
+    assert_eq!(b.submit(5, 5, false, 89, 8, true).unwrap(), [(1, 90, 5)]);
+    assert!(b.depth(true, 1).is_empty() && b.depth(false, 1).is_empty());
+    assert!(b.submit(5, 5, true, 90, 1, false).is_err());
+}
