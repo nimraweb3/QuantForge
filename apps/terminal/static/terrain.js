@@ -20,8 +20,8 @@ export function mountain(canvas,bars,report){
  const grid=Array.from({length:nz},(_,j)=>Array.from({length:nx},(_,i)=>{
   const n=72-j, end=endAt(i)
   let v=0
-  for(let k=-6;k<=6;k++)v+=(7-Math.abs(k))*sigma(Math.min(last,Math.max(start,end+k)),n)
-  return v/49
+  for(let k=-17;k<=17;k++)v+=(18-Math.abs(k))*sigma(Math.min(last,Math.max(start,end+k)),n)
+  return v/324
  }))
  const values=grid.flat().sort((a,b)=>a-b)
  const low=values[Math.floor(values.length*.02)],high=values.at(-1)
@@ -41,7 +41,7 @@ export function mountain(canvas,bars,report){
  function paint(){
   if(!W||!H)return
   ctx.clearRect(0,0,W,H)
-  const angle=-.36+view*.21, tilt=.42, c=Math.cos(angle),s=Math.sin(angle)
+  const angle=-.39+view*.17, tilt=.42, c=Math.cos(angle),s=Math.sin(angle)
   if(three){
    const cam=three.camera
    cam.rotation.set(-tilt,-angle,0,'YXZ')
@@ -54,7 +54,7 @@ export function mountain(canvas,bars,report){
     const p=three.v.set(x,y,z).project(three.camera)
     u=p.x;v=p.y
    }
-   return [W*(.5+.465*u),H*(.65-.71*v)]
+   return [W*(.5+.413*u),H*(.65-.56*v)]
   }
   const point=(i,j,h)=>project(2*i/(nx-1)-1,h*.78,(j/60-.5)*1.12)
   const line=(a,b)=>{ctx.moveTo(...a);ctx.lineTo(...b)}
@@ -70,14 +70,14 @@ export function mountain(canvas,bars,report){
     for(const [x,y] of pts)ctx.lineTo(x,y)
     for(let i=nx-1;i>=0;i--)ctx.lineTo(...prev[i])
     ctx.closePath()
-    ctx.fillStyle='rgba(18,14,39,.83)';ctx.fill()
+    ctx.fillStyle='rgba(18,14,39,.66)';ctx.fill()
    }
    const grad=ctx.createLinearGradient(pts[0][0],0,pts.at(-1)[0],0)
-   for(let i=0;i<nx;i+=2)grad.addColorStop(i/(nx-1),color(height(grid[j][i]),.98))
+   for(let i=0;i<nx;i+=2)grad.addColorStop(i/(nx-1),color(Math.pow(height(grid[j][i]),.8),1.12))
    ctx.beginPath()
    for(const [x,y] of pts)ctx.lineTo(x,y)
    ctx.strokeStyle=j===row?'#ffefd9':grad
-   ctx.lineWidth=j===row?1.7:1.05;ctx.stroke()
+   ctx.lineWidth=j===row?2:1.32;ctx.stroke()
    if(prev){
     ctx.beginPath()
     for(let i=0;i<nx;i+=3)line(prev[i],pts[i])
