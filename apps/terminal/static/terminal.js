@@ -234,13 +234,35 @@ function lab(){
   chart('momentum',[['Momentum',mint,rows.map(r=>r[0])]],rows.map(r=>r[2]),pct,280)
  };$('#lag').oninput()
 }
+function feeStudy(){
+ const comparable = spec => Object.keys(run.spec).every(k=>k==='fee'||run.spec[k]===spec[k])
+ const points = snapshot?snapshot.fees[run.spec.strategy].filter(r=>comparable(r.spec)):
+  runs.filter(r=>comparable(r.spec)).map(r=>({...r,fee:r.spec.fee,digest:r.canonical}))
+ const distinct=[...new Map(points.map(r=>[r.fee,r])).values()].sort((a,b)=>a.fee-b.fee)
+ const max=Math.max(1,...distinct.map(r=>+r.metrics.fees))
+ $('.body').innerHTML=title('Fee sensitivity',label(run.spec)+' · '+run.spec.lots+' lots · identical inputs except fees')+
+  panel(`<div class="flex"><h2>Total fees by rate</h2><span class="muted">Baseline ${run.spec.fee/100} bp</span></div>
+   <div class="feeBars">${distinct.map(r=>`<div class="${r.fee===run.spec.fee?'baseline':''}"><span>${r.fee/100} bp</span><i style="width:${100*r.metrics.fees/max}%"></i><span>${usd(r.metrics.fees)}</span></div>`).join('')}</div>`)+
+  panel(table(['Fee rate','Net return','Δ vs baseline','Drawdown','Fills','Run evidence'],distinct.map(r=>[
+   r.fee/100+' bp',pct(r.metrics.net),((r.metrics.net-run.metrics.net)*100).toFixed(2)+' pp',pct(r.metrics.drawdown),r.metrics.fills,
+   snapshot?`<a class="edit" download="fee-${r.fee}.json" href="data:application/json,${encodeURIComponent(JSON.stringify(r))}">Save result</a>`:`<a class="edit" href="#runs/${r.run_id}">#${short(r)}</a>`
+  ])))+
+  '<p>Each row comes from a separate Rust replay on the same synthetic month. Differences are measured in percentage points.</p>'
+}
 function editor(){
+ if(route==='agent'&&snapshot)return feeStudy()
  const agent=route==='agent',s=run.spec
  const fields={fast:'Fast window · hours',slow:'Slow window · hours',cash:'Starting cash · cents',lots:'Target lots',fee:'Fee · ppm',slip:'Slippage · ppm',cap:'Participation · ppm',latency:'Latency · ns'}
  $('.body').innerHTML=title(agent?'Fee sensitivity':'Strategy builder',agent?'Compare the same inputs at a higher transaction cost':'SYN/USD · January 2024 · hourly · bar_v1')+
  (agent?panel(`<h2>Test sensitivity to higher fees</h2><p>Baseline ${name(run)} returned ${pct(run.metrics.net)} after fees. Raise the fee by 10 bp and hold other inputs constant. Review net return, turnover and drawdown in Compare. One synthetic month provides limited evidence.</p><code>Evidence · ${run.canonical}</code>`):'')+
  panel(`<form><div class="grid"><label>Template<select name="strategy"><option value="sma">SMA crossover</option><option value="hold">Buy & hold</option></select></label><label>Time in force<select name="tif"><option value="gtc">GTC</option><option value="ioc">IOC</option></select></label>${Object.entries(fields).map(([k,l])=>`<label>${l}<input required type="number" name="${k}" value="${agent&&k==='fee'?Math.min(50000,s.fee+1000):s[k]}" min="${['fee','slip'].includes(k)?0:1}"></label>`).join('')}</div><div id="preview"></div><p id="feedback"></p><button class="primary" type="submit">${snapshot?'Download run spec':agent?'Approve & run':'Run backtest'}</button></form>${snapshot?'<p>Snapshot mode. Run python demo.py for interactive execution, or pass the downloaded JSON to python python/research.py.</p>':''}`)
+ if(agent){const form=$('.body').innerHTML;feeStudy();$('.body').insertAdjacentHTML('beforeend','<div id="experiment">'+form+'</div>')}
  const f=$('form');f.elements.strategy.value=s.strategy;f.elements.tif.value=s.tif
+ if(agent){
+  for(const field of f.elements){
+   if(field.name&&field.name!=='fee')field.closest('label').hidden=true
+  }
+ }
  const params=()=>Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,k in fields?Number(v):v]))
  f.oninput=()=>{
   const p=params(),code=p.strategy==='hold'?'target = '+p.lots:`target = SMA(close, ${p.fast}) > SMA(close, ${p.slow}) ? ${p.lots} : 0`

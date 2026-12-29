@@ -98,3 +98,11 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.65px;color:var(--dim)
 .filters input{min-width:0;width:235px;max-width:100%}
 .filters button{margin-left:auto}
 .scroll .edit:hover{text-decoration:underline}
+
+.feeBars{margin-top:18px;max-width:1080px}
+.feeBars>div{display:grid;grid-template-columns:60px 1fr 90px;align-items:center;gap:16px;padding:8px;font:14px var(--numbers)}
+.feeBars span:last-child{text-align:right}
+.feeBars i{height:12px;background:#57798b}
+.feeBars .baseline{background:#1a302f;color:var(--mint)}
+.feeBars .baseline i{background:var(--mint)}
+#experiment .title{display:none}
