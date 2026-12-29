@@ -2,7 +2,13 @@
 
 Local quantitative research alpha for reproducible, long-only spot simulations. Includes one month of generated SYN/USD candles, a Rust replay engine, a Python experiment runner and a browser terminal. No accounts, brokerage connections or live market data.
 
-![QuantForge running on synthetic data](docs/terminal.png)
+![Strategy overview with the SYN/USD volatility surface](docs/overview.png)
+
+[Mobile overview](docs/mobile.png) · [Backtest inspector](docs/terminal.png) · [Design brief](docs/portfolio-brief.md)
+
+Select a strategy name to load its ending equity and summary. The arrow opens the underlying fills. Expand the surface to inspect the market data shared by the runs. Choose a 12–72 hour lookback, then use the pointer, arrow keys or playback to move through time. The exact value is the trailing population standard deviation of hourly log returns, expressed as a percentage. The display uses centered smoothing and is excluded from strategy inputs.
+
+The SvelteKit client lazy-loads a Three.js orthographic camera. The local server and portable report use the equivalent projection in JavaScript. Both paths draw the mesh on Canvas. Reduced motion disables the entrance animation and the camera sweep.
 
 ![Three simulated runs on aligned time axes](docs/comparison.png)
 
@@ -16,7 +22,7 @@ Install Rust with a working linker and Python 3.12. The core uses only their sta
 python demo.py --open
 ```
 
-On Windows double-click Start-QuantForge.cmd. The command builds the release binary, seeds three reports and opens http://127.0.0.1:8787. Stop with Ctrl+C. For a portable viewer, run the following after building.
+The command builds the release binary, seeds three reports and opens http://127.0.0.1:8787. Stop with Ctrl+C. For a portable viewer, run the following after building.
 
 ```sh
 python python/research.py seed
@@ -27,8 +33,8 @@ Open .local/QuantForge.html directly. This file embeds the three reports and the
 
 ## Try a reproducible experiment
 
-1. In Research, select SMA 10/30 at 10 bp. Compare includes the second SMA run at 25 bp. Run 000002 holds 50 lots after execution. In the Equity view the dashed index tracks the underlying without costs or position sizing.
-2. Use the side filter and search box in Fills, then select a row and use Replay event in the inspector. Choose Run backtest, change target lots to 17 and run. Inspect Orders, Fills, Exposure and Replay. Set starting cash to one cent to inspect rejections.
+1. On Overview, select the 10 / 30 SMA crossover at 10 bp and open View backtest. Compare includes the second SMA run at 25 bp. Run 000002 holds 50 lots after execution. In the Equity view the dashed index tracks the underlying without costs or position sizing.
+2. Use the side filter and search box in Fills, then select a row and use Replay event in the inspector. Choose New backtest, change target lots to 17 and run. Inspect Orders, Fills, Exposure and Replay. Set starting cash to one cent to inspect rejections.
 3. Export the ZIP and extract spec.json. Run `python python/research.py path/to/spec.json` in this checkout. Compare the printed canonical digest with manifest.json. Each replay verifies the bundled dataset. The digest covers sorted compact JSON parameters, exact bar bytes and the entire CSV journal. UUID, executable hash, timestamps of files and ZIP metadata can differ.
 4. Check results under .local/runs-v2. The default SMA golden fixture has 744 hourly marks, 74 fills, $94.99 fees and $12,110.07 ending NAV on $10,000 synthetic capital. This is a regression fixture, with no prediction of future returns.
 
