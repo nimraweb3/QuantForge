@@ -9,3 +9,7 @@ build/
 .local/
 *.tmp
 *.pyc
+
+.next/
+*.tsbuildinfo
+next-env.d.ts
