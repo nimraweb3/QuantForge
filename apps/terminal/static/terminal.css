@@ -265,3 +265,68 @@ header .actions :is(.btn,.primary){height:36px;padding:0 14px;font-size:13px;gap
  a,button{transition:color .16s,background .16s}
  @keyframes enter{from{opacity:.35;transform:translateY(5px)}}
 }
+
+@media(max-width:1200px){
+ :root{--rail:184px;--pad:20px}
+ .rail{padding:0 9px}
+ .runlist :is(td,th){padding:0 12px}
+ .deskTitle h1{font-size:26px}
+ .page-runs{display:block}
+ .page-runs .inspector{margin-top:12px}
+}
+@media(max-width:1020px){
+ :root{--rail:0px}
+ header{display:grid;grid-template-columns:auto 1fr;grid-template-rows:60px 48px;height:auto;padding:0;gap:0}
+ .rail{display:contents}
+ .logo{padding-left:var(--pad);min-height:0;font-size:19px}
+ nav{grid-area:2/1/3/3;display:flex;flex-direction:row;justify-content:flex-start;align-items:center;overflow:auto;gap:5px;padding:0 var(--pad);scrollbar-width:none}
+ nav a{height:34px;font-size:13px;padding:0 11px;gap:7px}
+ nav small,.dataset,.crumb{display:none}
+ header .actions{grid-area:1/2;padding-right:var(--pad)}
+ .deskTitle{margin:4px 0 16px}
+}
+@media(max-width:760px){
+ :root{--pad:14px}
+ .vista{display:block}
+ .summary{padding:22px 20px 17px;display:grid;grid-template-columns:1fr auto;align-items:center}
+ .summary h2,.summary .symbol,.tagline{grid-column:1/-1}
+ .summary h2{font-size:20px;margin-top:10px}
+ .value{font-size:34px;margin-top:17px}
+ .change{grid-column:1/-1;margin-top:4px}
+ .openRun{grid-area:4/2;gap:4px;margin-top:17px;padding:8px;font-size:12px}
+ .terrain{min-height:250px;border-top:1px solid #322d40}
+ .surfaceHead,.surfaceFoot{left:5%;right:5%}
+ .surfaceHead{top:10px}
+ .surfaceFoot{bottom:12px}
+ .scale{gap:5px}.scale i{width:38px}
+ .numbers{padding:15px 0;grid-template-columns:repeat(3,1fr);row-gap:16px}
+ .numbers div{padding-left:14px}
+ .numbers span{font-size:11px}
+ .numbers b{font-size:17px}
+ .numbers div:nth-child(3){border:0}
+ .recent{margin:22px 0 13px}
+ .runlist tr :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6)){display:none}
+ .runlist td:nth-child(2) svg{width:84px}
+}
+@media(max-width:540px){
+ .logo{font-size:16px;gap:6px}.logo svg{width:23px;height:23px}
+ header .actions :is(.btn,.primary){font-size:12px;padding:0 9px;height:33px}
+ .deskTitle h1{font-size:20px;letter-spacing:-.6px}
+ .deskTitle span{font-size:11px;gap:4px}
+ .page-home .deskTitle span svg{display:none}
+ .runlist :is(td,th){font-size:12px;padding:0 7px;height:58px}
+ .runlist th{height:36px;font-size:11px}
+ .runlist a{gap:6px}.runlist i{width:26px;height:30px}
+ .runlist small{font-size:11px}
+ .runlist td:nth-child(2) svg{width:63px}
+ .runlist td:last-child{width:18px;padding-right:4px}
+ .shell{padding-inline:10px}
+ .summary{padding-inline:15px}
+ .compact select{max-width:48%}
+}
+@media(max-width:370px){
+ .runlist tr :is(th,td):nth-child(2),.deskTitle span,.openRun svg{display:none}
+ .value{font-size:27px}
+ .surfaceFoot{font-size:10px}
+ .logo{font-size:15px}
+}
