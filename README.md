@@ -2,9 +2,13 @@
 
 Local quantitative research alpha for reproducible, long-only spot simulations. Includes one month of generated SYN/USD candles, a Rust replay engine, a Python experiment runner and a browser terminal. No accounts, brokerage connections or live market data.
 
-![Strategy overview with the SYN/USD volatility surface](docs/overview.png)
+![QuantForge research lab](docs/landing.png)
 
-[Mobile overview](docs/mobile.png) · [Backtest inspector](docs/terminal.png) · [Design brief](docs/portfolio-brief.md)
+[Phone layout](docs/landing-mobile.png) · [Design brief and reference sites](docs/redesign.md)
+
+Choose **Explore a backtest** to inspect hourly strategy returns. Columns are UTC days and rows are the hour each bar opens. Point to a cell or move with the arrow keys to read its closing equity. Press Enter to replay the matching journal event. The ring above the study represents four-hour moves in SYN/USD. Pause it with the round control or enable reduced motion.
+
+Choose **Open the lab** for the complete workspace. Select the QuantForge wordmark to return to the public page.
 
 Select a strategy name to load its ending equity and summary. The arrow opens the underlying fills. Expand the surface to inspect the market data shared by the runs. Choose a 12–72 hour lookback, then use the pointer, arrow keys or playback to move through time. The exact value is the trailing population standard deviation of hourly log returns, expressed as a percentage. The display uses centered smoothing and is excluded from strategy inputs.
 
