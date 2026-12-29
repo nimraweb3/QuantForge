@@ -4,6 +4,10 @@ Local quantitative research alpha for reproducible, long-only spot simulations. 
 
 ![QuantForge running on synthetic data](docs/terminal.png)
 
+![Three simulated runs on aligned time axes](docs/comparison.png)
+
+[Design references and interaction model](docs/research-design.md)
+
 ## Start offline
 
 Install Rust with a working linker and Python 3.12. The core uses only their standard libraries. From the repository root run
@@ -23,8 +27,8 @@ Open .local/QuantForge.html directly. This file embeds the three reports and the
 
 ## Try a reproducible experiment
 
-1. Open SMA crossover 000003, with a 10 bp fee. Compare with 000001 at 25 bp. Run 000002 holds 50 lots after execution. The dashed index tracks the underlying without costs or position sizing.
-2. Use the side filter and search box in Fills, then select Replay to inspect the corresponding event. Choose Strategies, change target lots to 17 and run. Inspect Orders, Fills, Exposure and Replay. Set starting cash to one cent to inspect rejections.
+1. In Research, select SMA 10/30 at 10 bp. Compare includes the second SMA run at 25 bp. Run 000002 holds 50 lots after execution. In the Equity view the dashed index tracks the underlying without costs or position sizing.
+2. Use the side filter and search box in Fills, then select a row and use Replay event in the inspector. Choose Run backtest, change target lots to 17 and run. Inspect Orders, Fills, Exposure and Replay. Set starting cash to one cent to inspect rejections.
 3. Export the ZIP and extract spec.json. Run `python python/research.py path/to/spec.json` in this checkout. Compare the printed canonical digest with manifest.json. Each replay verifies the bundled dataset. The digest covers sorted compact JSON parameters, exact bar bytes and the entire CSV journal. UUID, executable hash, timestamps of files and ZIP metadata can differ.
 4. Check results under .local/runs-v2. The default SMA golden fixture has 744 hourly marks, 74 fills, $94.99 fees and $12,110.07 ending NAV on $10,000 synthetic capital. This is a regression fixture, with no prediction of future returns.
 
@@ -68,6 +72,8 @@ Use only on a trusted local computer. No public deployment. The service stack is
 
 Remaining blueprint gates include full service integration tests, locked service dependencies and image digests, tenant isolation, fault injection, checkpoint recovery, Arrow ingestion, broader factor and portfolio UI, provider-backed agents, book replay and tested restore procedures. Distributed streaming, orchestration and infrastructure automation remain conditional on scale.
 
-## Git handoff
+## Publishing
 
-For a bundle-only checkout run `git clone QuantForge.bundle QuantForge`. Inside a bundle clone set origin with `git remote set-url origin https://github.com/nimraweb3/QuantForge.git`. In the original restricted workspace use `git --git-dir=.local/history log --oneline` to see the separate commit history. On a connected Windows machine run `./publish.ps1` to push committed main to the specified GitHub remote and verify its head. The script never force-pushes or stages changes.
+Run `./publish.ps1` from PowerShell on a connected machine. The script checks the actual tip of nimraweb3/QuantForge on GitHub, checks for a single-parent sequence, and sends one commit per push to main. Each push requires a matching remote SHA before continuing. If interrupted, run the script again. It stops on divergence and never force-pushes. In the original managed checkout the separate Git directory is .local/history. In a normal clone it uses the current branch.
+
+Run `./tests/publish.ps1` to exercise the sequence locally with simulated transport. This checks interruption at the third commit, resumption and repeat invocation without a network connection.
