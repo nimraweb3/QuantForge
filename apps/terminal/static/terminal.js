@@ -1,3 +1,4 @@
+import {sculpture} from './sculpture.js'
 import {mountain} from './terrain.js'
 import allocation from './allocation.js'
 const $ = s => document.querySelector(s)
@@ -597,16 +598,81 @@ async function home(){
   spark(nav.filter((_,j)=>j%5===0||j===nav.length-1),ink),`<b class="${tone(r.metrics.net)}">${pct(r.metrics.net)}</b>`,r.metrics.sharpe?.toFixed(2)??'—',pct(r.metrics.drawdown),r.metrics.fills,`<a aria-label="Inspect ${short(r)}" href="#runs/${r.run_id}">${glyph('M9 5l7 7-7 7')}</a>`]
  }))
 }
+const brand=`<svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#155fed" d="M2 20 12 3h11L13 20l10 17H12Z"/><path fill="#083884" d="m17 20 10-17h10L27 20l10 17H27Z"/></svg>QuantForge`
+function start(){
+ const id=run.run_id,arrow=glyph('M4 12h16m-7-7 7 7-7 7'),external=glyph('M5 19 19 5M6 5h13v13')
+ const repo='https://github.com/nimraweb3/QuantForge'
+ root.dataset.view='start'
+ root.innerHTML=`<div class="front">
+ <div class="mast wrap">
+  <a class="word" href="#start/${id}">${brand}</a>
+  <div class="links"><a href="#runs/${id}">Backtests</a><a href="#portfolio/${id}">Portfolio</a><a href="#lab/${id}">Factor lab</a><button data-jump="method">Methodology</button></div>
+  <a class="repository" href="${repo}" target="_blank" rel="noopener">GitHub ${external}</a>
+  <a class="launch" href="#home/${id}">Open lab ${arrow}</a>
+  <button id="menu" aria-expanded="false" aria-label="Menu">${glyph('M3 8h18M3 16h18')}</button>
+ </div>
+ <main>
+ <div class="intro wrap">
+  <section>
+   <h1>Quantitative<br>research <em>lab.</em></h1>
+   <p>Test trading strategies on historical simulations. Trace every fill, measure risk and see what changes after fees.</p>
+   <div class="calls"><a class="launch" id="enterLab" href="#home/${id}">Open the lab ${arrow}</a><button data-jump="study">Explore a backtest ${glyph('M12 4v16m-6-6 6 6 6-6')}</button></div>
+  </section>
+  <figure>
+   <canvas id="glass" role="img" aria-label="Folded glass ring built from four-hour price changes in January 2024"></canvas>
+   <figcaption><span>Fig. 01 &nbsp; / &nbsp; SYN/USD &nbsp; · &nbsp; 4h motion</span><button id="still" aria-label="Pause sculpture">${glyph('M8 5v14m8-14v14')}</button></figcaption>
+  </figure>
+ </div>
+ <section class="night" id="study"><div class="wrap">
+  <div class="studyIntro"><div><small>SIMULATION &nbsp; / &nbsp; JAN 2024</small><h2>Inside a backtest</h2></div>
+  <select id="strategyPick" aria-label="Backtest to explore">${options(id)}</select></div>
+  <div class="studyBody"><div><h3>${label(run.spec)}</h3><p>${run.spec.strategy==='hold'?'Buy once and hold through the final bar.':`Enter when the ${run.spec.fast}-hour average rises above the ${run.spec.slow}-hour average. Exit when it falls below.`} The simulation charges ${run.spec.fee/100} basis points per fill.</p>
+   <dl>${[['Net return',pct(run.metrics.net)],['Max drawdown',pct(run.metrics.drawdown)],['Fills',run.metrics.fills]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+   <a href="#runs/${id}">Inspect trades ${arrow}</a></div>
+   <div id="matrixDemo"></div>
+  </div>
+ </div></section>
+ <section class="methodology wrap" id="method"><h2>Methodology</h2><div>
+ ${[
+ ['What data does the lab use?','The SYN/USD sample contains 744 synthetic hourly candles for January 2024. The figures describe this simulation only.','research','Inspect the data'],
+ ['How are trades simulated?','The Rust engine processes bars in order. Orders wait for an eligible open after signal latency. Available volume can split an order across several fills.','replay','Replay the journal'],
+ ['How can I reproduce a result?',snapshot?'Open the lab and export a run. The archive contains the strategy settings, data, ledger and checksums. Use the local Rust application to run a new specification.':'Export the run from the lab to get the data, journal, parameters and checksums. Use the strategy builder to run your own variation.','strategies','Configure a strategy']
+ ].map(([title,desc,path,link])=>`<details><summary>${title}</summary><p>${desc}</p><a href="#${path}/${id}">${link} ${arrow}</a></details>`).join('')}
+ </div></section>
+ </main>
+ <footer class="wrap"><a href="#start/${id}" class="word">${brand}</a><span>${snapshot?'Portable report':'Research workspace'} &nbsp; / &nbsp; Synthetic data</span><a href="${repo}" target="_blank" rel="noopener">GitHub ${external}</a></footer>
+ </div>`
+ const scene=sculpture($('#glass'),bars)
+ disposeScene=scene.stop
+ let paused=false
+ $('#still').onclick=e=>{
+  paused=!paused;scene.pause(paused)
+  const btn=e.currentTarget
+  btn.innerHTML=glyph(paused?'M7 4v16l12-8z':'M8 5v14m8-14v14')
+  btn.setAttribute('aria-label',paused?'Play sculpture':'Pause sculpture')
+ }
+ const menu=$('#menu')
+ menu.onclick=()=>menu.setAttribute('aria-expanded',String($('.links').classList.toggle('opened')))
+ for(const btn of root.querySelectorAll('[data-jump]'))btn.onclick=()=>{
+  if($('.links').classList.contains('opened'))menu.click()
+  document.getElementById(btn.dataset.jump).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+ }
+ $('#strategyPick').onchange=e=>location.hash='study/'+e.target.value
+ $('#matrixDemo').innerHTML='<a href="#compare/'+id+'">Compare strategies '+arrow+'</a>'
+ if(location.hash.startsWith('#study/'))$('#study').scrollIntoView()
+}
 async function render(){
  disposeScene();disposeScene=()=>{}
  clearInterval(timer);timer=null;window.onresize=null
  try{
-  const [page='home',key]=(location.hash.slice(1)||'home').split('/')
+  const [page='home',key]=(location.hash.slice(1)||'start').split('/')
   route=(Object.hasOwn(paths,page)||page==='strategies'||page==='research')?page:'runs'
   runs=await api('runs');bars=await api('bars')
   if(!runs.length)throw Error('No published runs. Seed the workspace first.')
   run=await api('runs/'+(runs.find(r=>r.run_id===key)||runs[0]).run_id)
   marks=run.events.filter(r=>r.kind==='mark')
+  window.scrollTo(0,0)
+  if(page==='start'||page==='study')return start()
   const groups=[['Workspace',['home','runs','compare','portfolio']],['Research',['research','strategies','lab','agent']],['Simulation',['replay','book']]]
   const navigation=groups.map(([name,list])=>'<small>'+name+'</small>'+list.map(key=>
    `<a class="${key===route?'active':''}" href="#${key}/${run.run_id}" ${key===route?'aria-current="page"':''}>${glyph(icons[key])}${paths[key]}</a>`).join('')).join('')
@@ -615,7 +681,7 @@ async function render(){
   root.innerHTML=`
    <header>
     <aside class="rail">
-     <a class="logo" href="#home/${run.run_id}"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M18 1 34 10v16l-6 3.5L18 24v-6l10 5.5V13L18 7.5 8 13v11l10 5.5 3.5-2 6 3.5-9.5 5L2 27V10Z"/></svg>QuantForge</a>
+     <a class="logo" href="#start/${run.run_id}">${brand}</a>
      <nav aria-label="Research tools">${navigation}</nav>
      <div class="dataset">${glyph(icons.research)}<span>Synthetic data<small>SYN/USD &nbsp; / &nbsp; 1h</small></span></div>
     </aside>

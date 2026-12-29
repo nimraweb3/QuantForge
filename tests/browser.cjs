@@ -25,6 +25,7 @@ async function main(){
   })
   await p.goto('http://localhost:8787/')
   p.setDefaultTimeout(12000)
+  await p.locator('#enterLab').click()
   await p.locator('.runlist tbody tr').first().waitFor()
   await p.getByLabel('Expand volatility surface').click()
   await p.locator('dialog[open] canvas').waitFor()
