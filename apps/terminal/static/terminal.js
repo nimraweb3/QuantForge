@@ -178,117 +178,131 @@ function priceChart(el,start,count,fills,selected,choose){
   if(tag)choose(+tag.dataset.event)
  }
 }
-function overview(){
+function pairs(items){
+ return '<dl>'+items.map(([label,value])=>`<dt>${label}</dt><dd>${value}</dd>`).join('')+'</dl>'
+}
+function summary(){
  const m=run.metrics,s=run.spec
- const nav=marks.map(r=>+r.nav_atoms)
- const series=[['Strategy',mint,nav],['SYN/USD',blue,marks.map(r=>s.cash*r.price_ticks/bars[0].open_ticks)]]
- const link=snapshot?snapshot.exports[run.run_id]:'/v1/runs/'+run.run_id+'/export.zip'
- const change=nav.at(-1)-s.cash
- const rows=items=>items.map(([key,value])=>`<dt>${key}</dt><dd>${value}</dd>`).join('')
- const daily=nav.filter((v,i)=>i%24===23).map((v,i)=>v/(i?nav[i*24-1]:s.cash)-1)
- const scale=Math.max(.00001,...daily.map(Math.abs))
- const days=daily.map((v,i)=>`<i class="${tone(v)}" style="height:${Math.max(2,48*Math.abs(v)/scale)}%;${v>=0?'bottom':'top'}:50%" title="Jan ${i+1} · ${pct(v)}"></i>`).join('')
- const strategy=s.strategy==='hold'?'Buy & hold':`SMA crossover <span class="config">${s.fast} / ${s.slow}</span>`
+ return `<h2>Run summary</h2>${pairs([
+  ['Strategy',label(s)],['Dataset','SYN/USD · 1h'],['Period','1–31 Jan 2024'],['Initial cash',usd(s.cash)],['Target',s.lots+' lots']
+ ])}${pairs([
+  ['Net return',`<span class="${tone(m.net)}">${pct(m.net)}</span>`],
+  ['Ending equity',usd(marks.at(-1).nav_atoms)],['Sharpe ratio',m.sharpe?.toFixed(2)??'—'],
+  ['Max drawdown',`<span class="loss">${pct(m.drawdown)}</span>`],
+  ['Volatility',pct(m.volatility).replace('+','')],['Turnover',m.turnover.toFixed(2)+'×'],
+  ['Total fills',m.fills],['Total fees',usd(m.fees)]
+ ])}`
+}
+function overview(){
+ const events=run.events.map((e,i)=>({...e,i}))
+ const fills=events.filter(e=>e.kind==='fill')
+ const orders=events.filter(e=>!['mark','fill'].includes(e.kind))
+ let selected=fills.at(-1)||orders.at(-1),mode='Price',days=7,start=bars.length-days*24
  $('.body').innerHTML=`
-  <div class="title"><h1>${strategy}</h1>
-   <div class="actions">
-    <a class="btn" href="#compare/${run.run_id}">Compare runs</a>
-    <a class="btn" download="quantforge-${short(run)}.zip" href="${link}"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Export run</a>
+ <div class="desk">
+  <section class="plot">
+   <div class="tools">
+    <h1>${glyph('M3 3v18h18 M7 15l4-5 4 3 6-8')}SYN/USD <span>1h</span></h1>
+    <div class="switch">${['Price','Equity','Drawdown'].map(t=>`<button>${t}</button>`).join('')}</div>
+    <div class="ranges">${[3,7,14,31].map(d=>`<button data-days="${d}">${d===31?'All':d+'D'}</button>`).join('')}</div>
    </div>
-  </div>
-  <div class="workspace">
-   <section class="performance">
-    <div class="flex">
-     <div><small>Ending equity</small><div class="value">${usd(nav.at(-1))} <span class="${tone(change)}">${pct(m.net)}</span></div></div>
-     <div class="ranges" aria-label="Chart range">${[7,14,31].map(d=>`<button data-days="${d}">${d===31?'1M':d+'D'}</button>`).join('')}</div>
-    </div>
-    <div class="flex legendRow">${legend(series)}<span class="muted" id="period"></span></div>
-    <div class="chart" id="equity"></div>
-    <div class="flex draw"><strong>Drawdown</strong><span class="loss">Max ${pct(m.drawdown)}</span></div>
-    <div id="dd" class="chart"></div>
-   </section>
-   <section class="report">
-    <h2>Run summary</h2>
-    <dl>${rows([['Starting cash',usd(s.cash)],['Net P&L',`<span class="${tone(change)}">${change>0?'+':''}${usd(change)}</span>`],['Sharpe ratio',m.sharpe?.toFixed(2)??'—'],['Volatility',pct(m.volatility).replace('+','')],['Turnover',m.turnover.toFixed(2)+'×']])}</dl>
-    <div class="flex"><h3>Daily returns</h3><span class="muted">${daily.filter(v=>v>0).length} up days</span></div>
-    <div class="days">${days}</div>
-    <div class="flex"><h3>Execution</h3><a class="edit" href="#strategies/${run.run_id}">Edit inputs</a></div>
-    <dl>${rows([['Target position',s.lots+' lots'],['Fee / slippage',s.fee/100+' / '+s.slip/100+' bp'],['Total fees',usd(m.fees)],['Fills',m.fills]])}</dl>
-   </section>
-  </div>
-  <section class="panel ledger">
-   <div class="tabs">${['Fills','Orders','Exposure','Settings','Manifest'].map(k=>`<button>${k}</button>`).join('')}</div>
-   <div id="details"></div>
+   <div id="stage"></div>
+   <div class="pan"><span>Jan 1</span><input aria-label="First hour" type="range" min="0" step="1" id="pan"><span>Jan 31</span></div>
   </section>
-  <details class="details"><summary>Metric definitions and assumptions</summary><p>Net return uses ending marked NAV after fees. Drawdown uses the highest NAV since inception. Sharpe uses hourly simple returns, zero risk-free rate, sample volatility and √8760. The index tracks SYN/USD from its first open without costs. Price protection is ±5%. The volume cap uses the previous hour. Positions remain marked at the last close.</p></details>`
- let peak=s.cash
- const dd=marks.map(r=>+r.nav_atoms/(peak=Math.max(peak,+r.nav_atoms))-1)
- const ranges=document.querySelectorAll('.ranges button')
- function redraw(days){
-  ranges.forEach(btn=>btn.setAttribute('aria-pressed',String(+btn.dataset.days===days)))
-  const start=-24*days,times=marks.slice(start).map(r=>r.event_ns)
-  $('#period').textContent=(32-days)+'–31 Jan · hourly'
-  chart('equity',series.map(([k,c,d])=>[k,c,d.slice(start)]),times,usd,268)
-  chart('dd',[['Drawdown',pink,dd.slice(start)]],times,pct,108)
+  <section class="ledger">
+   <div class="tools">
+    <div class="switch">${['Fills','Orders','Exposure','Manifest'].map(k=>`<button>${k}</button>`).join('')}</div>
+    <div class="filters"><input type="search" aria-label="Filter ledger" placeholder="Find order"><select aria-label="Side"><option value="">All sides</option><option value="buy">Buy</option><option value="sell">Sell</option></select><button id="sort" aria-label="Reverse time order">↓</button></div>
+   </div>
+   <div id="records"></div>
+  </section>
+ </div>
+ <aside class="inspector">${summary()}<div id="detail"></div></aside>`
+ const stage=$('#stage'),pan=$('#pan'),records=$('#records')
+ const input=$('.filters input'),side=$('.filters select')
+ let list='Fills',newest=true
+ function draw(){
+  const count=days*24,end=start+count
+  pan.max=bars.length-count
+  pan.value=start
+  pan.disabled=days===31
+  document.querySelectorAll('.plot .switch button').forEach(btn=>btn.setAttribute('aria-pressed',btn.textContent===mode))
+  document.querySelectorAll('.ranges button').forEach(btn=>btn.setAttribute('aria-pressed',+btn.dataset.days===days))
+  stage.onpointermove=stage.onpointerleave=stage.onclick=null
+  if(mode==='Price'){
+   priceChart(stage,start,count,fills,selected,i=>choose(i,true))
+   return
+  }
+  const nav=marks.map(e=>+e.nav_atoms)
+  let peak=run.spec.cash
+  const dd=nav.map(n=>n/(peak=Math.max(n,peak))-1)
+  const lines=mode==='Equity'?[['Strategy',mint,nav],['SYN/USD index',amber,marks.map(r=>run.spec.cash*r.price_ticks/bars[0].open_ticks)]]:[['Drawdown',pink,dd]]
+  stage.innerHTML=legend(lines)+'<div class="chart" id="metric"></div>'
+  chart('metric',lines.map(([k,c,v])=>[k,c,v.slice(start,end)]),marks.slice(start,end).map(r=>r.event_ns),mode==='Equity'?usd:pct,Math.max(235,stage.clientHeight-55))
  }
- ranges.forEach(btn=>btn.onclick=()=>redraw(+btn.dataset.days))
- redraw(31)
- const tabs=document.querySelectorAll('.tabs button')
- const details=$('#details')
- function showLedger(index){
-  tabs.forEach((btn,i)=>{
-   btn.classList.toggle('chosen',i===index)
-   btn.setAttribute('aria-pressed',String(i===index))
-  })
-  if(index===4){
+ function detail(){
+  const e=selected
+  if(!e){$('#detail').textContent='No orders in this run.';return}
+  const execution=e.kind==='fill'
+  const prior=events.find(v=>v.order_id===e.order_id&&v.kind==='accepted')
+  const done=fills.filter(v=>v.order_id===e.order_id&&v.i<=e.i).reduce((a,v)=>a+Number(v.quantity_lots),0)
+  const status=execution?(done===+prior?.quantity_lots?'Filled':'Partial fill'):e.kind
+  $('#detail').innerHTML=`<h2>Order detail</h2>${pairs([
+   ['Order','#'+e.order_id],['Time (UTC)',date(e.event_ns)],
+   ['Side',`<span class="${e.side==='buy'?'gain':'loss'}">${e.side.toUpperCase()}</span>`],
+   ['Quantity',e.quantity_lots+' lots'],[execution?'Price':'Reference',usd(e.price_ticks)],
+   ['Notional',execution?usd(e.price_ticks*e.quantity_lots):'—'],['Fee',usd(e.fee_atoms)],['Time in force',run.spec.tif.toUpperCase()],['Status',status]
+  ])}<a class="inspect" href="#replay/${run.run_id}/${e.i}">Replay event ${e.i+1}</a>`
+ }
+ function choose(i,fromChart=false){
+  selected=events[i]
+  if(fromChart){
+   list='Fills';input.value='';side.value='';filter()
+  }else{
+   const hour=bars.findIndex(b=>b.open_ns===selected.event_ns)
+   if(hour>=0&&(hour<start||hour>=start+24*days))start=Math.max(0,Math.min(hour-days*12,bars.length-days*24))
+   mode='Price'
+  }
+  records.querySelectorAll('tr[data-id]').forEach(r=>r.classList.toggle('selected',+r.dataset.id===i))
+  const row=records.querySelector('tr.selected')
+  if(fromChart&&row)row.scrollIntoView({block:'nearest'})
+  draw();detail()
+ }
+ function filter(){
+  document.querySelectorAll('.ledger .switch button').forEach(btn=>btn.setAttribute('aria-pressed',btn.textContent===list))
+  $('.filters').hidden=!['Fills','Orders'].includes(list)
+  if(list==='Manifest'){
    const pre=document.createElement('pre')
    pre.textContent=JSON.stringify({...run,events:undefined},null,2)
-   details.replaceChildren(pre)
+   records.replaceChildren(pre);return
+  }
+  if(list==='Exposure'){
+   records.innerHTML=table(['Time · UTC','Lots','Cash','Reserved','NAV'],marks.map(e=>[date(e.event_ns),e.position,usd(e.cash_atoms),usd(e.reserved),usd(e.nav_atoms)]))
    return
   }
-  if(index===3){
-   details.innerHTML=table(['Setting','Value'],[
-    ['Strategy',label(s)],['Starting cash',usd(s.cash)],['Position size',s.lots+' lots'],
-    ['Fee',s.fee/100+' bp'],['Slippage',s.slip/100+' bp'],['Participation',s.cap/10000+'%'],
-    ['Latency',s.latency/1e6+' ms'],['Time in force',s.tif.toUpperCase()]
-   ])
-   return
-  }
-  const events=run.events.map((event,i)=>({...event,i})).filter(e=>
-   index===0?e.kind==='fill':index===1?!['mark','fill'].includes(e.kind):e.kind==='mark')
-  details.innerHTML=`<div class="filters">
-   <input type="search" placeholder="Search time, side or order" aria-label="Filter ledger">
-   ${index!==2?'<select aria-label="Side"><option value="">Both sides</option><option value="buy">Buys</option><option value="sell">Sells</option></select>':''}
-   <span class="muted" aria-live="polite"></span>
-   <button id="sort">Newest first</button>
-  </div><div id="records"></div>`
-  const input=details.querySelector('input'),side=details.querySelector('select')
-  let newest=true
-  function filter(){
-   const query=input.value.trim().toLowerCase()
-   const visible=events.filter(e=>(!side?.value||e.side===side.value)&&
-    [date(e.event_ns),e.side,'#'+e.order_id,e.kind].some(v=>v.includes(query)))
-   if(newest)visible.reverse()
-   details.querySelector('.muted').textContent=visible.length+' of '+events.length
-   const head=index===2?['Time · UTC','Lots','Cash','Reserved','NAV','Event']:
-    ['Time · UTC','Order','Event','Side','Price / limit','Lots','Fee','Cash','Inspect']
-   $('#records').innerHTML=table(head,visible.map(e=>{
-    const replay=`<a href="#replay/${run.run_id}/${e.i}" class="edit">Replay</a>`
-    return index===2?[date(e.event_ns),e.position,usd(e.cash_atoms),usd(e.reserved),usd(e.nav_atoms),replay]:
-     [date(e.event_ns),'#'+e.order_id,e.kind,`<span class="${e.side==='buy'?'gain':'loss'}">${e.side}</span>`,usd(e.price_ticks),e.quantity_lots,usd(e.fee_atoms),usd(e.cash_atoms),replay]
-   }))
-  }
-  input.oninput=filter
-  if(side)side.onchange=filter
-  $('#sort').onclick=()=>{
-   newest=!newest
-   $('#sort').textContent=newest?'Newest first':'Oldest first'
-   filter()
-  }
-  filter()
+  const query=input.value.toLowerCase().trim()
+  const visible=(list==='Fills'?fills:orders).filter(e=>(!side.value||e.side===side.value)&&[date(e.event_ns),'#'+e.order_id,e.side,e.kind].some(v=>v.includes(query)))
+  if(newest)visible.reverse()
+  records.innerHTML=table(['Order','Time · UTC','Side','Qty',list==='Fills'?'Price':'Ref.',list==='Fills'?'Notional':'State','Fee','Cash'],visible.map(e=>[
+    `<button class="order" aria-label="Inspect event ${e.i+1}">#${e.order_id}</button>`,date(e.event_ns),
+    `<span class="${e.side==='buy'?'gain':'loss'}">${e.side.toUpperCase()}</span>`,e.quantity_lots,usd(e.price_ticks),
+    e.kind==='fill'?usd(e.price_ticks*e.quantity_lots):e.kind,usd(e.fee_atoms),usd(e.cash_atoms)
+  ]))
+  records.querySelectorAll('tbody tr').forEach((tr,j)=>{
+   const e=visible[j]
+   tr.dataset.id=e.i
+   tr.classList.toggle('selected',e.i===selected?.i)
+   tr.onclick=()=>choose(e.i)
+  })
  }
- tabs.forEach((btn,i)=>btn.onclick=()=>showLedger(i))
- showLedger(0)
+ document.querySelectorAll('.plot .switch button').forEach(b=>b.onclick=()=>{mode=b.textContent;draw()})
+ document.querySelectorAll('.ranges button').forEach(b=>b.onclick=()=>{days=+b.dataset.days;start=bars.length-days*24;draw()})
+ document.querySelectorAll('.ledger .switch button').forEach(b=>b.onclick=()=>{list=b.textContent;filter()})
+ pan.oninput=()=>{start=+pan.value;draw()}
+ input.oninput=side.onchange=filter
+ $('#sort').onclick=()=>{newest=!newest;$('#sort').textContent=newest?'↓':'↑';filter()}
+ detail();filter();draw()
+ window.onresize=draw
 }
 function market(){
  $('.body').innerHTML=title('Market data','SYN/USD · Synthetic spot · UTC')+stats([['Hourly bars',bars.length],['Gaps',run.dataset.gaps.length],['Tick','$0.01'],['Source','Seed 42']])+panel('<div class="flex"><h2>OHLC · 72 hours</h2><span id="window"></span></div><div id="market" class="chart"></div><input id="offset" aria-label="Start hour" type="range" min="0" max="672" value="0"><div id="rows"></div>')+panel('<h2>Dataset manifest</h2><pre>'+JSON.stringify(run.dataset,null,2)+'</pre>')
@@ -385,7 +399,7 @@ function editor(){
  }
 }
 async function render(){
- clearInterval(timer);timer=null
+ clearInterval(timer);timer=null;window.onresize=null
  try{
   const [page,key]=location.hash.slice(1).split('/')
   route=Object.hasOwn(paths,page)?page:'runs'
