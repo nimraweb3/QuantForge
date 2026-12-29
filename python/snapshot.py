@@ -1,5 +1,6 @@
 import base64
 import csv
+import json
 import tempfile
 from pathlib import Path
 import research as q
@@ -11,6 +12,7 @@ data = dict(runs=[q.read(k,True) for k in ids],
             bars=list(csv.DictReader((q.DATA/"bars.csv").read_text().splitlines())),
             exports={k:"data:application/zip;base64,"+base64.b64encode((q.RUNS/k/"export.zip").read_bytes()).decode() for k in ids})
 # Generate fee curves in temporary storage, keeping the user's run list intact.
+data["depth"] = json.loads((web/"static/depth.json").read_bytes())
 data["fees"] = {}
 original = q.RUNS
 with tempfile.TemporaryDirectory() as temp:

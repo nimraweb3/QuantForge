@@ -55,6 +55,8 @@ class Server(BaseHTTPRequestHandler):
                     q.read(key)
                     return self.send((q.RUNS/key/"export.zip").read_bytes(),"application/zip")
                 return self.send(q.read(key,True)|{"state":"succeeded"})
+            if path=="/depth.json":
+                return self.send((WEB/"depth.json").read_bytes())
             if path in ("/terminal.js","/terminal.css"):
                 return self.send((WEB/path[1:]).read_bytes(),"text/javascript" if path.endswith("js") else "text/css")
             if path.startswith("/v1/"):

@@ -12,7 +12,7 @@ const panel = body => '<section class="panel">'+body+'</section>'
 const stats = rows => '<div class="stats">'+rows.map(([k,v,c=''])=>`<div class="stat"><small>${k}</small><b class="${c}">${v}</b></div>`).join('')+'</div>'
 const table = (head,rows) => `<div class="scroll"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')}</tbody></table>${rows.length?'':'<p>No records in this run.</p>'}</div>`
 const title = (h,p,actions='')=>`<div class="title"><div><h1>${h}</h1><p>${p}</p></div><div class="actions">${actions}</div></div>`
-const paths = {runs:'Research',compare:'Compare',lab:'Factor lab',replay:'Replay',agent:'Fee test'}
+const paths = {runs:'Research',compare:'Compare',lab:'Factor lab',replay:'Replay',book:'Book',agent:'Fee test'}
 const glyph=path=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
 const folder=glyph('M3 6h7l2 2h9v11H3z M3 11h18')
 const file=glyph('M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4')
@@ -371,6 +371,44 @@ async function compare(){
  function showError(e){frame.textContent=e.message}
  await paint()
 }
+async function book(){
+ const frame=$('.body')
+ const stream=snapshot?snapshot.depth:await fetch('/depth.json').then(r=>r.json())
+ if(!frame.isConnected)return
+ frame.innerHTML=title('Order book','SYN/USD  /  Synthetic FIFO session  /  Independent of bar runs',
+ '<select id="pace" aria-label="Playback speed"><option value="500">0.2x</option><option value="100" selected>1x</option><option value="50">2x</option></select><button id="advance">Step</button><button id="resume">Play</button>')+
+ '<input id="clock" type="range" aria-label="Order sequence" min="0" max="'+(stream.length-1)+'" value="59"><div id="depth"></div>'
+ const seek=$('#clock'), play=$('#resume')
+ function draw(){
+  const i=+seek.value,[id,buy,ioc,p,q,bids,asks,trades]=stream[i]
+  const lots=rows=>rows.reduce((n,r)=>n+r[1],0)
+  const bid=lots(bids),ask=lots(asks),ratio=bid/(bid+ask)
+  const max=Math.max(...bids.concat(asks).map(r=>r[1]))
+  const side=b=>b?'gain':'loss'
+  const ladder=(rows,b)=>rows.map(([price,size,count])=>[
+    `<span class="${side(b)}">${usd(price)}</span>`,
+    `<span class="depthbar ${side(b)}" style="--size:${100*size/max}%">${size}</span>`,count])
+  const fills=stream.slice(0,i+1).flatMap(([t,b,,,,,,matches],k)=>matches.map(([maker,price,size])=>[
+    ((k+1)/10).toFixed(1),`<span class="${side(b)}">${b?'Buy':'Sell'}</span>`,usd(price),size,maker,t]))
+  const filled=trades.reduce((n,r)=>n+r[2],0)
+  $('#depth').innerHTML=stats([['Elapsed',((i+1)/10).toFixed(1)+' s'],['Best bid',usd(bids[0][0]),'gain'],['Best ask',usd(asks[0][0]),'loss'],['Spread',usd(asks[0][0]-bids[0][0])],['Imbalance',pct(2*ratio-1),tone(2*ratio-1)]])+
+   '<div class="bookgrid">'+panel(`<h2>Depth &nbsp; / &nbsp; 10 levels</h2><div class="balance"><div style="width:${100*ratio}%"></div></div><div class="ladders">`+
+    table(['Bid','Lots','Orders'],ladder(bids,true))+table(['Ask','Lots','Orders'],ladder(asks,false))+'</div>')+
+   panel(`<h2>Incoming #${id} &nbsp; / &nbsp; ${ioc?'IOC':'GTC'}</h2><p>${buy?'Buy':'Sell'} ${q} lots at ${usd(p)} limit &nbsp; / &nbsp; ${filled} filled, ${q-filled} ${ioc?'expired':'resting'}</p><h2>Trade tape &nbsp; / &nbsp; ${fills.length} fills</h2>`+
+   table(['Sec','Side','Price','Lots','Maker','Taker'],fills.reverse().slice(0,12)))+'</div>'
+ }
+ function stop(){clearInterval(timer);timer=null;play.textContent='Play'}
+ function step(){seek.stepUp();draw();if(seek.value===seek.max)stop()}
+ seek.oninput=()=>{stop();draw()}
+ $('#advance').onclick=()=>{stop();step()}
+ $('#pace').onchange=stop
+ play.onclick=()=>{
+  if(timer)return stop()
+  if(seek.value===seek.max){seek.value=0;draw()}
+  timer=setInterval(step,+$('#pace').value);play.textContent='Pause'
+ }
+ draw()
+}
 function replay(){
  $('.body').innerHTML=title('Event replay','Simulated bar journal · chronological events · UTC','<button id="play">Play</button><button id="step">Step →</button><select id="speed"><option value="500">1×</option><option value="100">5×</option><option value="25">20×</option></select>')+panel(`<input aria-label="Event" type="range" min="0" value="0" max="${run.events.length-1}" id="seek"><div id="tape"></div>`)
  const seek=$('#seek')
@@ -483,7 +521,7 @@ async function render(){
     <div class="body page-${route}"></div>
    </main>`
   $('#selectRun').onchange=e=>location.hash=route+'/'+e.target.value
-  await ({runs:overview,research:market,strategies:editor,compare,agent:editor,lab,replay})[route]()
+  await ({runs:overview,research:market,strategies:editor,compare,agent:editor,lab,replay,book})[route]()
  }catch(err){root.textContent='Unable to load workspace. '+err.message}
 }
 window.addEventListener('hashchange',render)
