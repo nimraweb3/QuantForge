@@ -4,6 +4,7 @@
  onMount(()=>{
   let dispose=()=>{}
   Object.assign(window,{
+   qfThree:()=>import('three'),
    qfChart(el:HTMLElement,series:[string,string,number[]][],times:string[],fmt:(n:number)=>string,height:number){
     getInstanceByDom(el)?.dispose();el.style.height=height+'px'
     const instance=init(el,undefined,{renderer:'canvas'})
