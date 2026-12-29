@@ -341,3 +341,29 @@ header .actions :is(.btn,.primary){height:36px;padding:0 14px;font-size:13px;gap
  .surfaceModal .terrain{--note:150px}
  .surfaceModal .surfaceFoot,.method{font-size:12px}
 }
+
+/* Match replay, analysis and journal tools to the overview. */
+.plot,.ledger,.comparePlot,.matrix{background:#121219}
+.tools,.matrix h2,.inspector h2{background:#191922}
+tbody tr:hover,tr[data-id]:hover{background:#201f2b}
+tr.selected,tr.selected:hover{background:#30274b;border-color:#beaaff}
+.inspect,.feeBars .baseline{background:#28233b;border-color:#463963;border-radius:7px}
+.feeBars i{background:#786ba7;border-radius:0 4px 4px 0}
+.chart output{background:#191624;border-color:#484158}
+.balance div{background:#64dab5}
+.title h1{font-size:24px;letter-spacing:-.7px}
+.title p{font-size:13px}
+.panel,.stats{padding:19px;margin:12px 0}
+.panel .stats{background:#191920}
+.stat small{font-size:12px}
+.stat b{font-size:21px;font-weight:500;letter-spacing:-.5px}
+.pan input,#seek,#clock{accent-color:#b49bff}
+.grid :is(input,select){height:39px}
+@media(max-width:620px){
+ .panel,.stats{padding:11px}
+ .title h1{font-size:21px}
+ .stat b{font-size:17px}
+ .title .actions{flex-wrap:wrap}
+ .title .actions :is(select,button){min-height:36px}
+ .grid{grid-template-columns:minmax(0,1fr)}
+}
