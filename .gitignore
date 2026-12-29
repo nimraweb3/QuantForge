@@ -1,0 +1,11 @@
+/target/
+**/target/
+.env
+.venv/
+__pycache__/
+node_modules/
+.svelte-kit/
+build/
+.local/
+*.tmp
+*.pyc
