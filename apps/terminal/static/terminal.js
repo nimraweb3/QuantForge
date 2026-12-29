@@ -1,0 +1,185 @@
+const $ = s => document.querySelector(s)
+const root = $('#terminal'), snapshot = window.QF
+const mint='#35c6bc', pink='#f07878', blue='#8c9fef'
+const usd = n => (+n/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
+const pct = n => n==null?'—':(n>0?'+':'')+(100*n).toFixed(2)+'%'
+const tone = n => n<0?'loss':'gain'
+const date = n => new Date(Number(n)/1e6).toISOString().slice(5,16).replace('T',' ')
+const label = s => s.strategy==='hold'?'Buy & hold':'SMA crossover'
+const short = r => r.run_id.slice(-6)
+const name = r => label(r.spec)+' · '+r.spec.fee/100+' bp · '+short(r)
+const panel = body => '<section class="panel">'+body+'</section>'
+const stats = rows => '<div class="stats">'+rows.map(([k,v,c=''])=>`<div class="stat"><small>${k}</small><b class="${c}">${v}</b></div>`).join('')+'</div>'
+const table = (head,rows) => `<div class="scroll"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')}</tbody></table>${rows.length?'':'<p>No records in this run.</p>'}</div>`
+const title = (h,p,actions='')=>`<div class="title"><div><h1>${h}</h1><p>${p}</p></div><div class="actions">${actions}</div></div>`
+const paths = {
+ runs:['Run overview','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
+ research:['Market data','M4 5v15h16 M7 14l4-5 4 3 6-8'],
+ strategies:['Strategies','M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18'],
+ compare:['Compare','M5 20V10h4v10z M15 20V4h4v16z'],
+ lab:['Factor lab','M9 3h6 M10 3v7L4 20h16l-6-10V3 M8 14h8'],
+ replay:['Replay','M4 4v6h6 M4 10a9 9 0 1 1 1 7 M11 8l5 4-5 4z'],
+ agent:['Research agent','M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z']
+}
+let runs,run,bars,marks,route,timer,charts=[]
+const options = id => runs.map(r=>`<option value="${r.run_id}" ${r.run_id===id?'selected':''}>${name(r)}</option>`).join('')
+async function api(path,opts){
+ if(snapshot){
+  if(path==='bars')return snapshot.bars
+  if(path==='runs')return snapshot.runs
+  return snapshot.runs.find(r=>r.run_id===path.split('/')[1])
+ }
+ const response=await fetch('/v1/'+path,opts)
+ if(!response.ok)throw Error('Request failed ('+response.status+'). Check the parameters and service.')
+ return response.json()
+}
+function chart(id,series,times,format=usd,height=245,candles=null){
+ const el=$('#'+id)
+ const w=Math.max(260,el.clientWidth),h=height,n=times.length
+ const vals=candles?candles.flatMap(b=>[+b.high_ticks,+b.low_ticks]):series.flatMap(s=>s[2])
+ const low=Math.min(...vals),high=Math.max(...vals),span=high-low||1
+ const x=i=>65+i*(w-90)/Math.max(1,n-1),y=v=>12+(high-v)*(h-42)/span
+ let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${id} time series"><defs><linearGradient id="${id}g" x2="0" y2="1"><stop stop-color="${series[0][1]}" stop-opacity=".21"/><stop offset="1" stop-color="${series[0][1]}" stop-opacity=".01"/></linearGradient></defs>`
+ for(let i=0;i<=4;i++){
+  let v=high-i*span/4
+  svg+=`<path stroke="#29394b" stroke-dasharray="3 4" d="M65 ${y(v)}H${w-20}"/><text y="${y(v)+4}" x="0">${format(v).replace(/\.00$/,'')}</text>`
+ }
+ const ticks=w<550?3:7
+ for(let i=0;i<ticks;i++){
+  let j=Math.round(i*(n-1)/(ticks-1))
+  svg+=`<text x="${x(j)}" y="${h-6}" text-anchor="middle">${date(times[j]).slice(0,n>48?5:11)}</text>`
+ }
+ if(candles) candles.forEach((b,i)=>{
+  const color=+b.close_ticks>=+b.open_ticks?mint:pink
+  svg+=`<path stroke="${color}" d="M${x(i)} ${y(+b.high_ticks)}V${y(+b.low_ticks)}"/><path stroke-width="${Math.max(1,(w-90)/n*.7)}" stroke="${color}" d="M${x(i)} ${y(+b.open_ticks)}V${y(+b.close_ticks)}"/>`
+ })
+ else series.forEach(([,color,data],j)=>{
+  const line=data.map((v,i)=>(i?'L':'M')+x(i).toFixed(2)+' '+y(v).toFixed(2)).join('')
+  if(!j)svg+=`<path d="${line}V${h-30}H65Z" fill="url(#${id}g)"/>`
+  svg+=`<path d="${line}" stroke="${color}" fill="none" stroke-width="${j?1.4:2}" ${j?'stroke-dasharray="5 3"':''}/>`
+ })
+ el.innerHTML=svg+'<path id="cursor" stroke="#8299aa"/></svg><output hidden></output>'
+ const out=el.querySelector('output'),cursor=el.querySelector('path:last-child#cursor')
+ el.onpointermove=e=>{
+  const i=Math.max(0,Math.min(n-1,Math.round((e.clientX-el.getBoundingClientRect().left-65)*(n-1)/(w-90))))
+  cursor.setAttribute('d',`M${x(i)} 8V${h-30}`)
+  out.hidden=false;out.style.left=Math.max(0,Math.min(w-205,x(i)+6))+'px'
+  out.innerHTML=date(times[i])+' UTC'+series.map(([k,c,d])=>`<br><span style="color:${c}">${k} &nbsp; ${format(d[i])}</span>`).join('')
+ }
+ el.onpointerleave=()=>{out.hidden=true;cursor.removeAttribute('d')}
+}
+const legend=series=>'<div class="keys">'+series.map(([key,color])=>`<span><i style="background:${color}"></i>${key}</span>`).join('')+'</div>'
+function overview(){
+ const m=run.metrics,s=run.spec
+ const series=[['Net equity',mint,marks.map(r=>+r.nav_atoms)],['SYN/USD index',blue,marks.map(r=>s.cash*r.price_ticks/bars[0].open_ticks)]]
+ const link=snapshot?snapshot.exports[run.run_id]:'/v1/runs/'+run.run_id+'/export.zip'
+ $('.body').innerHTML=title(label(s),`SYN/USD &nbsp; / &nbsp; 1 hour &nbsp; / &nbsp; January 2024 UTC &nbsp; · &nbsp; ${s.lots} lots &nbsp; · &nbsp; ${s.fee/100} bp fee`,`<a download="quantforge-${short(run)}.zip" href="${link}"><button>↓ &nbsp; Export run</button></a>`)+
+ stats([['Net return',pct(m.net),tone(m.net)],['Ending NAV',usd(marks.at(-1).nav_atoms)],['Max drawdown',pct(m.drawdown),'loss'],['Sharpe ratio',m.sharpe?.toFixed(2)??'—'],['Total fees',usd(m.fees)],['Fills',m.fills]])+
+ panel(`<div class="flex"><h2>Portfolio performance</h2>${legend(series)}<select aria-label="Time range" id="range"><option value="744">Full period</option><option value="336">Last 14 days</option><option value="168">Last 7 days</option></select></div><div class="chart" id="equity"></div><div class="muted">Drawdown</div><div id="dd" class="chart"></div>`)+
+ panel(`<div class="tabs">${['Fills','Orders','Exposure','Settings','Manifest'].map(k=>`<button>${k}</button>`).join('')}</div><div id="details"></div>`)+
+ '<details class="details"><summary>Metric definitions & assumptions</summary><p>Net return uses ending marked NAV after fees. Drawdown uses the highest NAV since inception. Sharpe uses hourly simple returns, zero risk-free rate, sample volatility and √8760. Index tracks SYN/USD from its first open without costs. Protection ±5%, previous-hour volume cap. Positions remain marked at the last close.</p></details>'
+ let peak=s.cash
+ const dd=marks.map(r=>+r.nav_atoms/(peak=Math.max(peak,+r.nav_atoms))-1)
+ $('#range').onchange=()=>{
+  const start=-Number($('#range').value),times=marks.slice(start).map(r=>r.event_ns)
+  chart('equity',series.map(([k,c,d])=>[k,c,d.slice(start)]),times)
+  chart('dd',[['Drawdown',pink,dd.slice(start)]],times,pct,94)
+ }
+ $('#range').onchange()
+ const buttons=document.querySelectorAll('.tabs button')
+ buttons.forEach((b,i)=>b.onclick=()=>{
+  buttons.forEach(x=>x.classList.toggle('chosen',x===b))
+  $('#details').innerHTML=i>=3?'<pre>'+JSON.stringify(i===3?s:{...run,events:undefined},null,2)+'</pre>':
+   i===2?table(['UTC','Lots','Cash','Reserved','NAV'],marks.map(r=>[date(r.event_ns),r.position,usd(r.cash_atoms),usd(r.reserved),usd(r.nav_atoms)])):
+   table(['Time · UTC','Order','Event','Side','Price / limit','Lots','Fee','Balance'],run.events.filter(r=>i?r.kind!=='mark'&&r.kind!=='fill':r.kind==='fill').map(r=>[date(r.event_ns),r.order_id,r.kind,`<span class="${r.side==='buy'?'gain':'loss'}">${r.side}</span>`,usd(r.price_ticks),r.quantity_lots,usd(r.fee_atoms),usd(r.cash_atoms)]))
+ })
+ buttons[0].click()
+}
+function market(){
+ $('.body').innerHTML=title('Market data','SYN/USD · Synthetic spot · UTC')+stats([['Hourly bars',bars.length],['Gaps',run.dataset.gaps.length],['Tick','$0.01'],['Source','Seed 42']])+panel('<div class="flex"><h2>OHLC · 72 hours</h2><span id="window"></span></div><div id="market" class="chart"></div><input id="offset" aria-label="Start hour" type="range" min="0" max="672" value="0"><div id="rows"></div>')+panel('<h2>Dataset manifest</h2><pre>'+JSON.stringify(run.dataset,null,2)+'</pre>')
+ $('#offset').oninput=()=>{
+  let i=+$('#offset').value,b=bars.slice(i,i+72)
+  $('#window').textContent=date(b[0].open_ns)+' → '+date(b.at(-1).available_ns)
+  chart('market',['open','high','low','close'].map(k=>[k,mint,b.map(r=>+r[k+'_ticks'])]),b.map(r=>r.open_ns),usd,300,b)
+  $('#rows').innerHTML=table(['Open · UTC','Open','High','Low','Close','Volume'],b.map(r=>[date(r.open_ns),...['open','high','low','close'].map(k=>usd(r[k+'_ticks'])),r.volume_lots]))
+ };$('#offset').oninput()
+}
+async function compare(){
+ let other=runs.find(r=>r.run_id!==run.run_id&&r.spec.strategy===run.spec.strategy)||runs.find(r=>r.run_id!==run.run_id)
+ $('.body').innerHTML=title('Compare runs','Normalized NAV · January 2024 · hourly UTC',`<select id="other">${options(other?.run_id)}</select>`)+'<div id="comparison"></div>'
+ if(!other){$('#comparison').textContent='Create another run to compare.';return}
+ $('#other').onchange=async()=>{
+  const b=await api('runs/'+$('#other').value)
+  const pair=[run,b],series=pair.map((r,i)=>[name(r),i?blue:mint,r.events.filter(e=>e.kind==='mark').map(e=>e.nav_atoms/r.spec.cash-1)])
+  $('#comparison').innerHTML=panel(legend(series)+'<div id="returns" class="chart"></div>')+panel(table(['Run','Net','Drawdown','Fees','Fills','Turnover','Hourly CVaR 95%'],pair.map(r=>[name(r),pct(r.metrics.net),pct(r.metrics.drawdown),usd(r.metrics.fees),r.metrics.fills,r.metrics.turnover.toFixed(2)+'×',pct(r.metrics.cvar95)])))+panel(table(['Parameter',short(run),short(b)],Object.keys(run.spec).filter(k=>run.spec[k]!==b.spec[k]).map(k=>[k,run.spec[k],b.spec[k]])))
+  chart('returns',series,marks.map(r=>r.event_ns),pct,310)
+ };await $('#other').onchange()
+}
+function replay(){
+ $('.body').innerHTML=title('Event replay','Simulated bar journal · chronological events · UTC','<button id="play">Play</button><button id="step">Step →</button><select id="speed"><option value="500">1×</option><option value="100">5×</option><option value="25">20×</option></select>')+panel(`<input aria-label="Event" type="range" min="0" value="0" max="${run.events.length-1}" id="seek"><div id="tape"></div>`)
+ const seek=$('#seek')
+ seek.oninput=()=>{
+  const i=+seek.value,r=run.events[i]
+  $('#tape').innerHTML=stats([['Event',i+1],['Time',date(r.event_ns)],['Position',r.position],['Cash',usd(r.cash_atoms)],['Reserved',usd(r.reserved)]])+table(['UTC','Event','Order','Side','Price','Lots','Balance'],run.events.slice(Math.max(0,i-11),i+1).reverse().map(e=>[date(e.event_ns),e.kind,e.order_id,e.side,usd(e.price_ticks),e.quantity_lots,usd(e.cash_atoms)]))
+ }
+ const stop=()=>{clearInterval(timer);timer=null;$('#play').textContent='Play'}
+ $('#step').onclick=()=>{if(+seek.value>=+seek.max)return stop();seek.stepUp();seek.oninput()}
+ $('#play').onclick=()=>{if(timer)return stop();if(seek.value===seek.max)seek.value=0;timer=setInterval($('#step').onclick,+$('#speed').value);$('#play').textContent='Pause'}
+ seek.oninput()
+}
+function lab(){
+ $('.body').innerHTML=title('Factor lab','Close-to-close momentum · feature available only after each close')+panel('<label>Lookback in hours<input type="range" min="2" max="96" value="24" id="lag"></label><div id="factor"></div><div id="momentum" class="chart"></div><p>Next-hour returns are evaluation labels only. Quintiles use the full sample for descriptive analysis.</p>')
+ $('#lag').oninput=()=>{
+  const lag=+$('#lag').value,rows=bars.slice(lag,-1).map((r,i)=>[r.close_ticks/bars[i].close_ticks-1,bars[i+lag+1].close_ticks/r.close_ticks-1,r.available_ns])
+  const sorted=[...rows].sort((a,b)=>a[0]-b[0])
+  $('#factor').innerHTML=stats([['Hours',lag],...Array.from({length:5},(_,i)=>{const q=sorted.slice(i*rows.length/5,(i+1)*rows.length/5);return ['Q'+(i+1)+' mean',pct(q.reduce((v,r)=>v+r[1],0)/q.length)]})])
+  chart('momentum',[['Momentum',mint,rows.map(r=>r[0])]],rows.map(r=>r[2]),pct,280)
+ };$('#lag').oninput()
+}
+function editor(){
+ const agent=route==='agent',s=run.spec
+ const fields={fast:'Fast window · hours',slow:'Slow window · hours',cash:'Starting cash · cents',lots:'Target lots',fee:'Fee · ppm',slip:'Slippage · ppm',cap:'Participation · ppm',latency:'Latency · ns'}
+ $('.body').innerHTML=title(agent?'Research agent':'Strategy builder',agent?'Local rule-based plan · 1 run maximum · $0 model budget':'SYN/USD · January 2024 · hourly · bar_v1')+
+ (agent?panel(`<h2>Test sensitivity to higher fees</h2><p>Baseline ${name(run)} returned ${pct(run.metrics.net)} after fees. Raise the fee by 10 bp and hold other inputs constant. Review net return, turnover and drawdown in Compare. One synthetic month provides limited evidence.</p><code>Evidence · ${run.canonical}</code>`):'')+
+ panel(`<form><div class="grid"><label>Template<select name="strategy"><option value="sma">SMA crossover</option><option value="hold">Buy & hold</option></select></label><label>Time in force<select name="tif"><option value="gtc">GTC</option><option value="ioc">IOC</option></select></label>${Object.entries(fields).map(([k,l])=>`<label>${l}<input required type="number" name="${k}" value="${agent&&k==='fee'?Math.min(50000,s.fee+1000):s[k]}" min="${['fee','slip'].includes(k)?0:1}"></label>`).join('')}</div><div id="preview"></div><p id="feedback"></p><button class="primary" type="submit">${snapshot?'Download run spec':agent?'Approve & run':'Run backtest'}</button></form>${snapshot?'<p>Snapshot mode. Run python demo.py for interactive execution, or pass the downloaded JSON to python python/research.py.</p>':''}`)
+ const f=$('form');f.elements.strategy.value=s.strategy;f.elements.tif.value=s.tif
+ const params=()=>Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,k in fields?Number(v):v]))
+ f.oninput=()=>{
+  const p=params(),code=p.strategy==='hold'?'target = '+p.lots:`target = SMA(close, ${p.fast}) > SMA(close, ${p.slow}) ? ${p.lots} : 0`
+  $('#preview').innerHTML='<pre>'+code+'\n// Next eligible open · fee '+p.fee/100+' bp · adverse slip '+p.slip/100+' bp</pre>'
+  window.qfPreview?.($('#preview'),code)
+ }
+ f.oninput()
+ f.onsubmit=async e=>{
+  e.preventDefault()
+  const p=params(),msg=$('#feedback'),btn=f.querySelector('button')
+  if(p.fast>=p.slow){msg.textContent='Fast window must be smaller than slow.';return}
+  if(snapshot){const a=document.createElement('a');a.href='data:application/json,'+encodeURIComponent(JSON.stringify(p));a.download='spec.json';a.click();return}
+  btn.disabled=true
+  try{
+   let job=await api('runs',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(p)})
+   for(let i=0;i<120&&['running','queued'].includes(job.state);i++){
+    msg.textContent=job.state+'…';await new Promise(r=>setTimeout(r,500));job=await api('runs/'+job.run_id)
+   }
+   if(job.state!=='succeeded')throw Error('Run status: '+job.state)
+   location.hash='runs/'+job.run_id
+  }catch(err){msg.textContent=err.message}finally{btn.disabled=false}
+ }
+}
+async function render(){
+ clearInterval(timer);timer=null
+ try{
+  const [page,key]=location.hash.slice(1).split('/')
+  route=Object.hasOwn(paths,page)?page:'runs'
+  runs=await api('runs');bars=await api('bars')
+  if(!runs.length)throw Error('No published runs. Seed the workspace first.')
+  run=await api('runs/'+(runs.find(r=>r.run_id===key)||runs[0]).run_id)
+  marks=run.events.filter(r=>r.kind==='mark')
+  root.innerHTML=`<aside><div class="logo"><svg viewBox="0 0 32 32"><path fill="none" stroke="#35c6bc" stroke-width="4" d="M26 18a11 11 0 1 1-7-13 M7 21l8-9 5 4 9-12 M19 21l10 9"/></svg>QuantForge</div><small>Workspace</small><nav>${Object.entries(paths).map(([k,[text,d]])=>`<a class="${k===route?'active':''}" href="#${k}/${run.run_id}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${text}</a>`).join('')}</nav><hr><small>Recent runs</small>${runs.slice(0,5).map(r=>`<a class="recent" href="#runs/${r.run_id}">${r.spec.strategy.toUpperCase()} · ${short(r)} <span class="${tone(r.metrics.net)}">${pct(r.metrics.net)}</span></a>`).join('')}<div class="foot"><span class="dot"></span>${snapshot?'Saved snapshot':'Research workspace'}<p>Bar simulator · v1</p></div></aside>
+  <main><header><div class="actions"><span class="badge">SIMULATED</span><select aria-label="Selected run" id="selectRun">${options(run.run_id)}</select></div><a href="#strategies/${run.run_id}" class="desktop"><button class="primary">＋ New run</button></a></header><div class="body"></div></main>`
+  $('#selectRun').onchange=e=>location.hash=route+'/'+e.target.value
+  await ({runs:overview,research:market,strategies:editor,compare,agent:editor,lab,replay})[route]()
+ }catch(err){root.textContent='Unable to load workspace. '+err.message}
+}
+window.addEventListener('hashchange',render)
+render()
