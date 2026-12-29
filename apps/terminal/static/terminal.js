@@ -12,14 +12,25 @@ const panel = body => '<section class="panel">'+body+'</section>'
 const stats = rows => '<div class="stats">'+rows.map(([k,v,c=''])=>`<div class="stat"><small>${k}</small><b class="${c}">${v}</b></div>`).join('')+'</div>'
 const table = (head,rows) => `<div class="scroll"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')}</tbody></table>${rows.length?'':'<p>No records in this run.</p>'}</div>`
 const title = (h,p,actions='')=>`<div class="title"><div><h1>${h}</h1><p>${p}</p></div><div class="actions">${actions}</div></div>`
-const paths = {
- runs:['Backtests','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
- research:['Market data','M4 5v15h16 M7 14l4-5 4 3 6-8'],
- strategies:['Strategies','M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18'],
- compare:['Compare','M5 20V10h4v10z M15 20V4h4v16z'],
- lab:['Factor lab','M9 3h6 M10 3v7L4 20h16l-6-10V3 M8 14h8'],
- replay:['Replay','M4 4v6h6 M4 10a9 9 0 1 1 1 7 M11 8l5 4-5 4z'],
- agent:['Fee test','M4 6h16 M4 18h16 M8 3v6 M16 15v6']
+const paths = {runs:'Research',compare:'Compare',lab:'Factor lab',replay:'Replay',agent:'Fee test'}
+const glyph=path=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const folder=glyph('M3 6h7l2 2h9v11H3z M3 11h18')
+const file=glyph('M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4')
+function explorer(){
+ const group=(label,items)=>`<details open><summary>${folder}${label}</summary>${items}</details>`
+ const entry=(path,title,active=false,meta='')=>`<a class="treeItem ${active?'selected':''}" href="#${path}" title="${title}">${file}<span>${title}</span>${meta}</a>`
+ const row=r=>entry('runs/'+r.run_id,runLabel(r),r.run_id===run.run_id,`<b class="${tone(r.metrics.net)}">${pct(r.metrics.net)}</b>`)
+ return `<aside class="explorer">
+  <div class="cap">Explorer<a href="#strategies/${run.run_id}" aria-label="Configure backtest">+</a></div>
+  ${group('Datasets',entry('research/'+run.run_id,'SYN/USD  1h',route==='research'))}
+  ${group('Strategies',['sma','hold'].map(k=>entry('strategies/'+run.run_id+'/'+k,label({strategy:k}),run.spec.strategy===k&&route!=='compare')).join(''))}
+  ${group('Backtests',runs.map(row).join(''))}
+  <div class="source">${glyph('M3 17V7l9-4 9 4v10l-9 4z M3 7l9 4 9-4 M12 11v10')}<div>Synthetic data<br><span>Jan 2024 · UTC</span></div></div>
+ </aside>`
+}
+function runLabel(r){
+ const s=r.spec
+ return (s.strategy==='hold'?'Hold':'SMA '+s.fast+'/'+s.slow)+' · '+s.fee/100+' bp'
 }
 let runs,run,bars,marks,route,timer
 const options = id => runs.map(r=>`<option value="${r.run_id}" ${r.run_id===id?'selected':''}>${name(r)}</option>`).join('')
@@ -255,9 +266,9 @@ function editor(){
  const fields={fast:'Fast window · hours',slow:'Slow window · hours',cash:'Starting cash · cents',lots:'Target lots',fee:'Fee · ppm',slip:'Slippage · ppm',cap:'Participation · ppm',latency:'Latency · ns'}
  $('.body').innerHTML=title(agent?'Fee sensitivity':'Strategy builder',agent?'Compare the same inputs at a higher transaction cost':'SYN/USD · January 2024 · hourly · bar_v1')+
  (agent?panel(`<h2>Test sensitivity to higher fees</h2><p>Baseline ${name(run)} returned ${pct(run.metrics.net)} after fees. Raise the fee by 10 bp and hold other inputs constant. Review net return, turnover and drawdown in Compare. One synthetic month provides limited evidence.</p><code>Evidence · ${run.canonical}</code>`):'')+
- panel(`<form><div class="grid"><label>Template<select name="strategy"><option value="sma">SMA crossover</option><option value="hold">Buy & hold</option></select></label><label>Time in force<select name="tif"><option value="gtc">GTC</option><option value="ioc">IOC</option></select></label>${Object.entries(fields).map(([k,l])=>`<label>${l}<input required type="number" name="${k}" value="${agent&&k==='fee'?Math.min(50000,s.fee+1000):s[k]}" min="${['fee','slip'].includes(k)?0:1}"></label>`).join('')}</div><div id="preview"></div><p id="feedback"></p><button class="primary" type="submit">${snapshot?'Download run spec':agent?'Approve & run':'Run backtest'}</button></form>${snapshot?'<p>Snapshot mode. Run python demo.py for interactive execution, or pass the downloaded JSON to python python/research.py.</p>':''}`)
+ panel(`<form><div class="grid"><label>Template<select name="strategy"><option value="sma">SMA crossover</option><option value="hold">Buy & hold</option></select></label><label>Time in force<select name="tif"><option value="gtc">GTC</option><option value="ioc">IOC</option></select></label>${Object.entries(fields).map(([k,l])=>`<label>${l}<input required type="number" name="${k}" value="${agent&&k==='fee'?Math.min(50000,s.fee+1000):s[k]}" min="${['fee','slip'].includes(k)?0:1}"></label>`).join('')}</div><div id="preview"></div><p id="feedback"></p><button class="primary" type="submit">${snapshot?'Download run spec':agent?'Approve & run':'Start simulation'}</button></form>${snapshot?'<p>Snapshot mode. Run python demo.py for interactive execution, or pass the downloaded JSON to python python/research.py.</p>':''}`)
  if(agent){const form=$('.body').innerHTML;feeStudy();$('.body').insertAdjacentHTML('beforeend','<div id="experiment">'+form+'</div>')}
- const f=$('form');f.elements.strategy.value=s.strategy;f.elements.tif.value=s.tif
+ const f=$('form');f.elements.strategy.value=['hold','sma'].includes(location.hash.split('/')[2])?location.hash.split('/')[2]:s.strategy;f.elements.tif.value=s.tif
  if(agent){
   for(const field of f.elements){
    if(field.name&&field.name!=='fee')field.closest('label').hidden=true
@@ -295,24 +306,26 @@ async function render(){
   if(!runs.length)throw Error('No published runs. Seed the workspace first.')
   run=await api('runs/'+(runs.find(r=>r.run_id===key)||runs[0]).run_id)
   marks=run.events.filter(r=>r.kind==='mark')
-  const navigation = Object.entries(paths).map(([key,[text,d]]) =>
-   `<a class="${key===route?'active':''}" href="#${key}/${run.run_id}" ${key===route?'aria-current="page"':''}>
-     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${text}</a>`).join('')
+  const navigation=Object.entries(paths).map(([key,text])=>
+   `<a class="${key===route?'active':''}" href="#${key}/${run.run_id}" ${key===route?'aria-current="page"':''}>${text}</a>`).join('')
+  const link=snapshot?snapshot.exports[run.run_id]:'/v1/runs/'+run.run_id+'/export.zip'
   root.innerHTML=`
    <header>
     <a class="logo" href="#runs/${run.run_id}">
-     <svg viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 2H30L35 10 25 28H5L1 20ZM14 9L7 21H21L28 9Z"/><path fill="currentColor" d="M16 16H24L34 31H26Z"/></svg>
+     <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9 2H22L30 10V22L26 26L30 30H21L12 21H20L22 22L24 20V12L19 8H12L7 13V20L11 24H14L20 30H9L1 22V10Z"/></svg>
      QuantForge
     </a>
     <nav aria-label="Research tools">${navigation}</nav>
-    <a class="primary" href="#strategies/${run.run_id}">+ New run</a>
-   </header>
-   <main>
-    <div class="subnav">
-     <div class="actions"><span class="tag">SIMULATED</span><strong>SYN/USD</strong><span>1h</span><span class="period">01–31 Jan 2024 UTC</span></div>
-     <div class="actions"><label for="selectRun">Run</label><select id="selectRun">${options(run.run_id)}</select></div>
+    <div class="actions">
+     <a class="btn" download="quantforge-${short(run)}.zip" href="${link}">${glyph('M12 15V3m-5 5 5-5 5 5M5 10H3v11h18V10h-2')}Export</a>
+     <a class="primary" href="#strategies/${run.run_id}"><span aria-hidden="true">▶</span> Run backtest</a>
     </div>
-    <div class="body"></div>
+   </header>
+   <main class="shell">
+    ${explorer()}
+    <div class="compact"><label for="selectRun">Simulation</label><select id="selectRun">${options(run.run_id)}</select>
+    <a href="#research/${run.run_id}">Data</a></div>
+    <div class="body page-${route}"></div>
    </main>`
   $('#selectRun').onchange=e=>location.hash=route+'/'+e.target.value
   await ({runs:overview,research:market,strategies:editor,compare,agent:editor,lab,replay})[route]()
