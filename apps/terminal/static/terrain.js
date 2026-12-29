@@ -26,7 +26,7 @@ export function mountain(canvas,bars,report){
  const values=grid.flat().sort((a,b)=>a-b)
  const low=values[Math.floor(values.length*.02)],high=values.at(-1)
  const height=v=>Math.max(.01,(v-low)/(high-low||1))
- const palette=[[46,36,96],[88,66,182],[151,111,253],[226,153,240],[255,166,133],[255,235,182]]
+ const palette=[[17,56,126],[31,95,211],[61,152,255],[102,207,255],[125,237,218],[255,241,181]]
  function color(v,light=1){
   const t=Math.min(4.999,5*v),idx=Math.floor(t)
   return 'rgb('+palette[idx].map((c,k)=>Math.round(light*(c+(palette[idx+1][k]-c)*(t-idx)))).join(',')+')'
@@ -64,7 +64,7 @@ export function mountain(canvas,bars,report){
   ctx.beginPath()
   for(let i=0;i<nx;i+=9)line(point(i,0,0),point(i,60,0))
   for(let j=0;j<=60;j+=6)line(point(0,j,0),point(nx-1,j,0))
-  ctx.strokeStyle='#867ab746';ctx.stroke()
+  ctx.strokeStyle='#6d9abe55';ctx.stroke()
   let prev,marker
   for(let j=0;j<nz;j++){
    const pts=grid[j].map((v,i)=>point(i,j,height(v)))
@@ -73,7 +73,7 @@ export function mountain(canvas,bars,report){
     for(const [x,y] of pts)ctx.lineTo(x,y)
     for(let i=nx-1;i>=0;i--)ctx.lineTo(...prev[i])
     ctx.closePath()
-    ctx.fillStyle='rgba(18,14,39,.66)';ctx.fill()
+    ctx.fillStyle='rgba(3,25,59,.7)';ctx.fill()
    }
    const grad=ctx.createLinearGradient(pts[0][0],0,pts.at(-1)[0],0)
    for(let i=0;i<nx;i+=2)grad.addColorStop(i/(nx-1),shades[j][i])
@@ -84,7 +84,7 @@ export function mountain(canvas,bars,report){
    if(prev){
     ctx.beginPath()
     for(let i=0;i<nx;i+=3)line(prev[i],pts[i])
-    ctx.lineWidth=.6;ctx.strokeStyle='#ba98ff66';ctx.stroke()
+    ctx.lineWidth=.6;ctx.strokeStyle='#8dbfff66';ctx.stroke()
    }
    if(j===row)marker=pts[cursor]
    prev=pts

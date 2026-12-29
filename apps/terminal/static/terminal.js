@@ -92,7 +92,7 @@ function chart(id,series,times,format=usd,height=245,candles=null){
  el.onpointerleave=()=>{el.reset();peer()?.reset?.()}
 }
 const legend=series=>'<div class="keys">'+series.map(([key,color])=>`<span><i style="background:${color}"></i>${key}</span>`).join('')+'</div>'
-const amber='#ffce59', violet='#9994ff'
+const amber='#ffce59', violet='#789bff'
 const roundPrice=ticks=>Number(ticks/100).toFixed(2)
 const utcLabel=t=>new Date(+t/1e6).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
 function averages(window){
@@ -593,7 +593,7 @@ async function home(){
  if(!frame.isConnected)return
  $('.runlist').innerHTML=table(['Strategy','Equity curve','Net return','Sharpe','Drawdown','Fills',''],reports.map((r,i)=>{
   const nav=r.events.filter(e=>e.kind==='mark').map(e=>+e.nav_atoms)
-  const ink=['#b59cff','#78cfc4','#eeb280','#92aeff','#e68ba9'][i]
+  const ink=['#77b6ff','#78cfc4','#eeb280','#92aeff','#e68ba9'][i]
   return [`<a href="#home/${r.run_id}" style="--inkRun:${ink}"><i>${glyph(r.spec.strategy==='hold'?'M4 17l6-6 4 3 6-8M14 6h6v6':'M2 13h5l3-8 4 14 3-8h5')}</i><span>${label(r.spec)}<small>${r.spec.strategy==='hold'?'Long only':r.spec.fast+' / '+r.spec.slow} &nbsp; · &nbsp; ${r.spec.fee/100} bp</small></span></a>`,
   spark(nav.filter((_,j)=>j%5===0||j===nav.length-1),ink),`<b class="${tone(r.metrics.net)}">${pct(r.metrics.net)}</b>`,r.metrics.sharpe?.toFixed(2)??'—',pct(r.metrics.drawdown),r.metrics.fills,`<a aria-label="Inspect ${short(r)}" href="#runs/${r.run_id}">${glyph('M9 5l7 7-7 7')}</a>`]
  }))
@@ -624,7 +624,7 @@ function returnMap(){
   selected=n
   const {i,end,value,nav}=cells[n]
   grid.children[n].classList.add('picked')
-  const details=date(end)+' UTC  ·  '+pct(value)+'  ·  '+usd(nav)
+  const details='Close ' +date(end)+' UTC  ·  '+pct(value)+'  ·  '+usd(nav)
   host.querySelector('output').textContent=details
   grid.setAttribute('aria-description',details)
   jump.href='#replay/'+run.run_id+'/'+i
