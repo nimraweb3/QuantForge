@@ -2,6 +2,8 @@
 
 Local quantitative research alpha for reproducible, long-only spot simulations. Includes one month of generated SYN/USD candles, a Rust replay engine, a Python experiment runner and a browser terminal. No accounts, brokerage connections or live market data.
 
+![QuantForge running on synthetic data](docs/terminal.png)
+
 ## Start offline
 
 Install Rust with a working linker and Python 3.12. The core uses only their standard libraries. From the repository root run
@@ -22,7 +24,7 @@ Open .local/QuantForge.html directly. This file embeds the three reports and the
 ## Try a reproducible experiment
 
 1. Open SMA crossover 000003, with a 10 bp fee. Compare with 000001 at 25 bp. Run 000002 holds 50 lots after execution. The dashed index tracks the underlying without costs or position sizing.
-2. Choose Strategies, change target lots to 17 and run. Inspect Orders, Fills, Exposure and Replay. Set starting cash to one cent to inspect rejections.
+2. Use the side filter and search box in Fills, then select Replay to inspect the corresponding event. Choose Strategies, change target lots to 17 and run. Inspect Orders, Fills, Exposure and Replay. Set starting cash to one cent to inspect rejections.
 3. Export the ZIP and extract spec.json. Run `python python/research.py path/to/spec.json` in this checkout. Compare the printed canonical digest with manifest.json. Each replay verifies the bundled dataset. The digest covers sorted compact JSON parameters, exact bar bytes and the entire CSV journal. UUID, executable hash, timestamps of files and ZIP metadata can differ.
 4. Check results under .local/runs-v2. The default SMA golden fixture has 744 hourly marks, 74 fills, $94.99 fees and $12,110.07 ending NAV on $10,000 synthetic capital. This is a regression fixture, with no prediction of future returns.
 
@@ -32,7 +34,7 @@ See [decisions](docs/adr/decisions.md), [bar contract](contracts/bar_v1.md) and 
 
 Signals observe closed bars only. The first open at or after arrival can fill against a cap derived from previously visible volume. Each strategy has one outstanding target order. GTC orders continue until filled, protected out or cancelled at the end, even if the signal changes. Protection uses a 5% band with outward tick rounding. IOC cancels a residual after one eligible open. A buy reserves maximum notional plus a fee bound allowing one rounding per lot. Fees round half up per fill. Realized PnL uses average entry cost with integer division, with fees reported separately. Final inventory remains marked. Only mark rows determine the NAV series.
 
-Risk statistics use hourly simple returns, zero risk-free rate and 8,760 hours per year. Drawdown includes initial capital. Empirical hourly VaR uses nearest rank at 95%, CVaR averages all losses at or above it. Turnover is total traded notional divided by initial cash. The factor view uses full-sample momentum quintiles for descriptive next-hour returns. The agent view is an editable local fee stress test with human submission. It spends nothing and uses no LLM.
+Risk statistics use hourly simple returns, zero risk-free rate and 8,760 hours per year. Drawdown includes initial capital. Empirical hourly VaR uses nearest rank at 95%, CVaR averages all losses at or above it. Turnover is total traded notional divided by initial cash. The factor view uses full-sample momentum quintiles for descriptive next-hour returns. The Fee test view compares runs with identical parameters except fees. The portable viewer includes nine rates per strategy, from zero to 50 basis points. It verifies the replay digest and metrics against each baseline before writing the HTML. It spends nothing and uses no LLM.
 
 ## Optional service stack
 
@@ -68,4 +70,4 @@ Remaining blueprint gates include full service integration tests, locked service
 
 ## Git handoff
 
-For a bundle-only checkout run `git clone QuantForge.bundle QuantForge`. Inside the clone set origin with `git remote set-url origin https://github.com/nimraweb3/QuantForge.git`. In the original restricted workspace use `git --git-dir=.local/history log --oneline` to see the separate commit history. On a connected Windows machine run `./publish.ps1` to push committed main to the specified GitHub remote and verify its head. The script never force-pushes or stages changes.
+For a bundle-only checkout run `git clone QuantForge.bundle QuantForge`. Inside a bundle clone set origin with `git remote set-url origin https://github.com/nimraweb3/QuantForge.git`. In the original restricted workspace use `git --git-dir=.local/history log --oneline` to see the separate commit history. On a connected Windows machine run `./publish.ps1` to push committed main to the specified GitHub remote and verify its head. The script never force-pushes or stages changes.
