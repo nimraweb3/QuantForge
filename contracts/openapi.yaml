@@ -1,0 +1,64 @@
+openapi: 3.1.0
+info: {title: QuantForge single-workspace API, version: 0.1.0}
+paths:
+  /v1/datasets:
+    get:
+      responses:
+        '200': {description: Seeded dataset manifests}
+  /v1/bars:
+    get:
+      responses:
+        '200': {description: 744 hourly OHLCV rows with decimal string fields}
+  /v1/runs:
+    get:
+      responses:
+        '200': {description: Most recent 100 successful run summaries}
+    post:
+      parameters:
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RunSpec'}
+      responses:
+        '201': {description: Completed by offline adapter}
+        '202': {description: Submitted to service queue}
+        '409': {description: Conflicting key}
+        '422': {description: Invalid experiment}
+  /v1/runs/{id}:
+    parameters: [{$ref: '#/components/parameters/RunId'}]
+    get:
+      responses:
+        '200': {description: Run ID and state with journal and summary when published}
+        '404': {description: Missing run}
+  /v1/runs/{id}/export.zip:
+    parameters: [{$ref: '#/components/parameters/RunId'}]
+    get:
+      responses:
+        '200': {description: Archived experiment including inputs and SHA-256 manifest}
+        '404': {description: Missing export}
+  /v1/runs/{id}/cancel:
+    parameters: [{$ref: '#/components/parameters/RunId'}]
+    post:
+      responses:
+        '200': {description: Service only. Prevents pending publication. Returns current status.}
+components:
+  parameters:
+    RunId: {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+  schemas:
+    RunSpec:
+      type: object
+      additionalProperties: false
+      required: [strategy,fast,slow,cash,fee,slip,latency,cap,lots,tif]
+      properties:
+        strategy: {enum: [hold,sma]}
+        fast: {type: integer, minimum: 1, maximum: 499}
+        slow: {type: integer, minimum: 2, maximum: 500}
+        cash: {type: integer, minimum: 1, maximum: 1000000000000}
+        fee: {type: integer, minimum: 0, maximum: 50000}
+        slip: {type: integer, minimum: 0, maximum: 50000}
+        latency: {type: integer, minimum: 1, maximum: 86400000000000}
+        cap: {type: integer, minimum: 1, maximum: 1000000}
+        lots: {type: integer, minimum: 1, maximum: 1000000}
+        tif: {enum: [gtc,ioc]}

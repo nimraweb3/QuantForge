@@ -74,4 +74,9 @@ class Server(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     print("QuantForge at http://127.0.0.1:8787",flush=True)
-    ThreadingHTTPServer(("127.0.0.1",8787),Server).serve_forever()
+    httpd = ThreadingHTTPServer(("127.0.0.1",8787),Server)
+    import sys
+    if "--open" in sys.argv:
+        import webbrowser
+        webbrowser.open("http://127.0.0.1:8787")
+    httpd.serve_forever()

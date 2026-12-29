@@ -20,6 +20,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install uv==0.7.12 && cargo build --release --locked && uv run python tests/columnar.py
       - run: python3 python/setup_env.py && docker compose up -d --build
       - run: |
           for i in {1..90}; do
