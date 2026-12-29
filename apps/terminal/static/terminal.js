@@ -57,7 +57,7 @@ function chart(id,series,times,format=usd,height=245,candles=null){
   let v=high-i*span/4
   svg+=`<path stroke="#29394b" stroke-dasharray="3 4" d="M65 ${y(v)}H${w-20}"/><text y="${y(v)+4}" x="0">${format===usd?usd(Math.round(v/100)*100).split('.')[0]:format(v)}</text>`
  }
- const ticks=w<550?3:7
+ const ticks=Math.min(w<550?3:7,n>48?Math.ceil(n/24):6)
  for(let i=0;i<ticks;i++){
   let j=Math.round(i*(n-1)/(ticks-1))
   svg+=`<text x="${x(j)}" y="${h-6}" text-anchor="middle">${n>48?new Date(Number(times[j])/1e6).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}):date(times[j]).slice(6)}</text>`
@@ -68,12 +68,12 @@ function chart(id,series,times,format=usd,height=245,candles=null){
  })
  else series.forEach(([,color,data],j)=>{
   const line=data.map((v,i)=>(i?'L':'M')+x(i).toFixed(2)+' '+y(v).toFixed(2)).join('')
-  if(!j)svg+=`<path d="${line}V${h-30}H65Z" fill="url(#${id}g)"/>`
-  svg+=`<path d="${line}" stroke="${color}" fill="none" stroke-width="${j?1.4:2}" ${j?'stroke-dasharray="5 3"':''}/>`
+  if(!j&&series.length===1)svg+=`<path d="${line}V${h-30}H65Z" fill="url(#${id}g)"/>`
+  svg+=`<path d="${line}" stroke="${color}" fill="none" stroke-width="${j?1.7:2}" ${j&&series.length<3?'stroke-dasharray="5 3"':''}/>`
  })
  el.innerHTML=svg+'<path class="cursor" stroke="#8299aa"/></svg><output hidden></output>'
  const out=el.querySelector('output'),cursor=el.querySelector('path.cursor')
- const synced = ['equity','dd'].includes(id)
+ const peerId = {returns:'risk',risk:'returns'}[id]
  function highlight(i){
   cursor.setAttribute('d',`M${x(i)} 8V${h-30}`)
   out.hidden=false
@@ -82,7 +82,7 @@ function chart(id,series,times,format=usd,height=245,candles=null){
  }
  el.highlight=highlight
  el.reset=()=>{out.hidden=true;cursor.removeAttribute('d')}
- const peer=()=>synced?$(id==='dd'?'#equity':'#dd'):null
+ const peer=()=>peerId?$('#'+peerId):null
  el.onpointermove=e=>{
   const i=Math.max(0,Math.min(n-1,Math.round((e.clientX-el.getBoundingClientRect().left-68)*(n-1)/(w-96))))
   highlight(i)
@@ -116,7 +116,7 @@ function priceChart(el,start,count,fills,selected,choose){
  const maxVol=Math.max(1,...data.map(b=>+b.volume_lots))
  const label=(a,b,t,color='#a7b2bd',align='start')=>`<text x="${a}" y="${b}" fill="${color}" text-anchor="${align}">${t}</text>`
  let lines='',candles='',tags=''
- const ticks=Math.max(3,Math.floor(plot/95))
+ const ticks=Math.min(Math.floor(count/24),Math.max(2,Math.floor(plot/95)))
  for(let i=0;i<ticks;i++){
   const j=Math.floor(i*data.length/ticks)
   lines+=`<path d="M${x(j)} ${top}V${volumeBase}" />`
@@ -143,7 +143,7 @@ function priceChart(el,start,count,fills,selected,choose){
  const marks=visible.map(e=>{
   const j=indexes.get(e.event_ns),buy=e.side==='buy',b=data[j]
   const vertical=buy?y(+b.low_ticks)+10:y(+b.high_ticks)-10
-  return `<g data-event="${e.i}" transform="translate(${x(j)},${vertical})" class="marker">
+  return `<g data-event="${e.i}" transform="translate(${x(j)},${vertical}) scale(${e.i===selected?.i?1:Math.min(1,Math.max(.42,dx/9))})" class="marker">
     <title>${e.side} ${e.quantity_lots} lots at ${usd(e.price_ticks)}</title>
     ${e.i===selected?.i?'<circle r="9" fill="#12181e" stroke="white"/>':''}
     <path d="M-6 5L0 -5L6 5Z" fill="${buy?mint:pink}" stroke="#0b1015" transform="rotate(${buy?0:180})"/>
@@ -314,15 +314,62 @@ function market(){
  };$('#offset').oninput()
 }
 async function compare(){
- let other=runs.find(r=>r.run_id!==run.run_id&&r.spec.strategy===run.spec.strategy)||runs.find(r=>r.run_id!==run.run_id)
- $('.body').innerHTML=title('Compare runs','Normalized NAV · January 2024 · hourly UTC',`<select id="other">${options(other?.run_id)}</select>`)+'<div id="comparison"></div>'
- if(!other){$('#comparison').textContent='Create another run to compare.';return}
- $('#other').onchange=async()=>{
-  const b=await api('runs/'+$('#other').value)
-  const pair=[run,b],series=pair.map((r,i)=>[name(r),i?blue:mint,r.events.filter(e=>e.kind==='mark').map(e=>e.nav_atoms/r.spec.cash-1)])
-  $('#comparison').innerHTML=panel(legend(series)+'<div id="returns" class="chart"></div>')+panel(table(['Run','Net','Drawdown','Fees','Fills','Turnover','Hourly CVaR 95%'],pair.map(r=>[name(r),pct(r.metrics.net),pct(r.metrics.drawdown),usd(r.metrics.fees),r.metrics.fills,r.metrics.turnover.toFixed(2)+'×',pct(r.metrics.cvar95)])))+panel(table(['Parameter',short(run),short(b)],Object.keys(run.spec).filter(k=>run.spec[k]!==b.spec[k]).map(k=>[k,run.spec[k],b.spec[k]])))
-  chart('returns',series,marks.map(r=>r.event_ns),pct,310)
- };await $('#other').onchange()
+ const initial=[run,...runs.filter(r=>r.run_id!==run.run_id)].slice(0,3)
+ const ids=initial.map(r=>r.run_id)
+ const colors=[mint,amber,violet]
+ const frame=$('.body')
+ frame.innerHTML=`<section class="comparePlot">
+  <div class="tools"><h1>${glyph('M3 3v18h18 M7 15l4-5 4 3 6-8')}Equity comparison</h1>
+   <div class="ranges">${[1,3,7,14,31].map(d=>`<button data-days="${d}">${d===31?'All':d+'D'}</button>`).join('')}</div>
+  </div>
+  <div id="lineup"></div>
+  <div id="returns" class="chart"></div>
+  <div class="sectionLabel">Drawdown from peak</div><div id="risk" class="chart"></div>
+ </section>
+ <section class="matrix"><h2>Performance comparison <small>Full run · 1–31 Jan 2024</small></h2><div id="results"></div></section>`
+ let days=31,rev=0
+ async function paint(){
+  const current=++rev
+  const data=await Promise.all(ids.map(key=>key===run.run_id?run:api('runs/'+key)))
+  if(!frame.isConnected||current!==rev)return
+  const curves=data.map((r,i)=>{
+   const marks=r.events.filter(e=>e.kind==='mark')
+   let peak=r.spec.cash
+   return {
+    r,color:colors[i],times:marks.map(e=>e.event_ns),
+    nav:marks.map(e=>e.nav_atoms/r.spec.cash),
+    dd:marks.map(e=>e.nav_atoms/(peak=Math.max(peak,+e.nav_atoms))-1)
+   }
+  })
+  if(curves.some(c=>c.times.join()!==curves[0].times.join())){
+   frame.textContent='Runs have different sample times. Select matching intervals.'
+   return
+  }
+  $('#lineup').innerHTML=curves.map(({r,color},i)=>`<label style="--series:${color}">
+   <i></i><select aria-label="Comparison series ${i+1}">${runs.map(item=>`<option value="${item.run_id}" ${item.run_id===r.run_id?'selected':ids.includes(item.run_id)?'disabled':''}>${runLabel(item)} · #${short(item)}</option>`).join('')}</select>
+   <b>${pct(r.metrics.net)}</b></label>`).join('')
+  document.querySelectorAll('#lineup select').forEach((e,i)=>e.onchange=()=>{ids[i]=e.value;paint().catch(showError)})
+  $('#results').innerHTML=table(['Strategy','Net return','Ending NAV','Sharpe','Max DD','Volatility','Turnover','Fills','Fee rate','Total fees'],curves.map(({r,color})=>{
+   const m=r.metrics
+   return [`<a href="#runs/${r.run_id}"><i style="background:${color}"></i>${runLabel(r)}</a>`,
+    `<span class="${tone(m.net)}">${pct(m.net)}</span>`,usd(r.events.at(-1).nav_atoms),m.sharpe?.toFixed(2)??'—',
+    `<span class="loss">${pct(m.drawdown)}</span>`,pct(m.volatility).replace('+',''),m.turnover.toFixed(2)+'×',m.fills,r.spec.fee/100+' bp',usd(m.fees)]
+  }))
+  const differences=Object.keys(run.spec).filter(k=>new Set(data.map(r=>r.spec[k])).size>1)
+  if(differences.length)$('#results').insertAdjacentHTML('beforeend',`<details><summary>Input differences (${differences.length})</summary>${table(['Parameter',...data.map(r=>'#'+short(r))],differences.map(k=>[k,...data.map(r=>r.spec[k])]))}</details>`)
+  const draw=()=>{
+   const from=-days*24,times=curves[0].times.slice(from)
+   const lines=k=>curves.map(c=>[runLabel(c.r),c.color,c[k].slice(from)])
+   document.querySelectorAll('.ranges button').forEach(btn=>btn.setAttribute('aria-pressed',+btn.dataset.days===days))
+   chart('returns',lines('nav'),times,x=>x.toFixed(4),Math.max(240,Math.round(innerHeight*.34)))
+   chart('risk',lines('dd'),times,pct,132)
+  }
+  document.querySelectorAll('.ranges button').forEach(b=>b.onclick=()=>{days=+b.dataset.days;draw()})
+  window.onresize=draw
+  draw()
+ }
+ function showError(e){frame.textContent=e.message}
+ await paint()
 }
 function replay(){
  $('.body').innerHTML=title('Event replay','Simulated bar journal · chronological events · UTC','<button id="play">Play</button><button id="step">Step →</button><select id="speed"><option value="500">1×</option><option value="100">5×</option><option value="25">20×</option></select>')+panel(`<input aria-label="Event" type="range" min="0" value="0" max="${run.events.length-1}" id="seek"><div id="tape"></div>`)

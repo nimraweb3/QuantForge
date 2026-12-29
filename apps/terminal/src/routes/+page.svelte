@@ -7,7 +7,7 @@
    qfChart(el:HTMLElement,series:[string,string,number[]][],times:string[],fmt:(n:number)=>string,height:number){
     getInstanceByDom(el)?.dispose();el.style.height=height+'px'
     const instance=init(el,undefined,{renderer:'canvas'})
-    if(['equity','dd'].includes(el.id)){
+    if(['returns','risk'].includes(el.id)){
      instance.group='performance'
      connect('performance')
     }

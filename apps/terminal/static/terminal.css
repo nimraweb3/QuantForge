@@ -142,3 +142,19 @@ p{line-height:1.55;margin-top:6px}
  .panel{padding:10px}.grid,.stats{grid-template-columns:1fr 1fr}
  .grid label{min-width:0}
 }
+
+.comparePlot,.matrix{margin-bottom:8px}
+.comparePlot .chart{padding:0;margin:0}
+.sectionLabel{border-top:1px solid var(--line);padding:9px 14px 0;font-size:13px;color:#c6d1de}
+.matrix h2{justify-content:space-between;gap:10px}
+.matrix td,.matrix th{padding:11px 12px}
+.matrix details{padding:5px}
+#lineup,#lineup label{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#lineup{padding:12px 16px;gap:14px 24px}
+#lineup label{font-size:13px}
+#lineup select{background:transparent;border:0;padding:2px;color:var(--ink);max-width:210px}
+#lineup b{color:var(--series);font-weight:500}
+#lineup i,.matrix td i{display:inline-block;background:var(--series);height:3px;width:17px}
+.matrix td i{margin-right:9px;vertical-align:middle}
+option{background:var(--box)}
+@media(max-width:620px){.comparePlot .tools{height:auto;flex-wrap:wrap;padding:10px}.comparePlot .ranges{margin-left:0}.matrix h2{font-size:13px}.matrix small{font-size:11px}#lineup{gap:5px}}
