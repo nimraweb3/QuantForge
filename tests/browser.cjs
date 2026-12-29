@@ -10,7 +10,10 @@ const python = process.env.PYTHON || 'python'
 const bridge = "import sys;sys.path.insert(0,'tests');from test_http import request;status,data=request(sys.argv[1],sys.argv[2],sys.stdin.buffer.read(),sys.argv[3]);sys.stdout.buffer.write(str(status).encode()+data)"
 async function main(){
  execFileSync(python,['python/research.py','seed'],{env})
- const browser=await chromium.launch(process.env.QF_CHROME ? {channel:'chrome'} : {})
+ const browser=await chromium.launch({
+  channel:process.env.QF_CHROME?'chrome':undefined,
+  args:['--disable-background-networking','--disable-component-update','--host-resolver-rules=MAP * ~NOTFOUND']
+ })
  try {
   const p=await browser.newPage()
   const errors=[]
@@ -18,6 +21,7 @@ async function main(){
   await p.route('**/*',async route=>{
    const r=route.request()
    const url=new URL(r.url())
+   if(url.origin!=='http://localhost:8787')return route.abort()
    const data=execFileSync(python,['-c',bridge,url.pathname,r.method(),r.headers()['idempotency-key']||''],
     {env,input:r.postDataBuffer()||Buffer.alloc(0),stdio:['pipe','pipe','ignore'],maxBuffer:8000000})
    const contentType=url.pathname==='/'?'text/html':url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':url.pathname.endsWith('.zip')?'application/zip':'application/json'
@@ -25,6 +29,18 @@ async function main(){
   })
   await p.goto('http://localhost:8787/')
   p.setDefaultTimeout(12000)
+  await p.emulateMedia({reducedMotion:'reduce'})
+  await p.getByRole('button',{name:'Explore a backtest'}).click()
+  await p.locator('#strategyPick').selectOption({index:1})
+  await p.waitForURL('**/#study/*')
+  const heat=p.locator('#heat')
+  assert.equal(await heat.locator('i').count(),744)
+  await heat.press('ArrowDown')
+  const target=(await p.locator('#jump').getAttribute('href')).split('/').at(-1)
+  await heat.press('Enter')
+  await p.locator('#seek').waitFor()
+  assert.equal(await p.locator('#seek').inputValue(),target)
+  await p.locator('.logo').click()
   await p.locator('#enterLab').click()
   await p.locator('.runlist tbody tr').first().waitFor()
   await p.getByLabel('Expand volatility surface').click()

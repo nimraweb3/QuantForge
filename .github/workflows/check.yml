@@ -22,6 +22,11 @@ jobs:
       - run: python -m unittest discover tests
       - run: python python/research.py seed && python python/snapshot.py
       - run: node --check apps/terminal/static/terminal.js
+      - name: Check research navigation against the offline handler
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" playwright@1.56.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node tests/browser.cjs
   services:
     runs-on: ubuntu-latest
     timeout-minutes: 40
