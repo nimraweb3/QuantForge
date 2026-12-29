@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s)
 const root = $('#terminal'), snapshot = window.QF
-const mint='#35c6bc', pink='#f07878', blue='#8c9fef'
+const mint='#40dabe', pink='#ff7c83', blue='#dea860'
 const usd = n => (+n/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
 const pct = n => n==null?'—':(n>0?'+':'')+(100*n).toFixed(2)+'%'
 const tone = n => n<0?'loss':'gain'
@@ -72,21 +72,59 @@ function chart(id,series,times,format=usd,height=245,candles=null){
 const legend=series=>'<div class="keys">'+series.map(([key,color])=>`<span><i style="background:${color}"></i>${key}</span>`).join('')+'</div>'
 function overview(){
  const m=run.metrics,s=run.spec
- const series=[['Net equity',mint,marks.map(r=>+r.nav_atoms)],['SYN/USD index',blue,marks.map(r=>s.cash*r.price_ticks/bars[0].open_ticks)]]
+ const nav=marks.map(r=>+r.nav_atoms)
+ const series=[['Strategy',mint,nav],['SYN/USD',blue,marks.map(r=>s.cash*r.price_ticks/bars[0].open_ticks)]]
  const link=snapshot?snapshot.exports[run.run_id]:'/v1/runs/'+run.run_id+'/export.zip'
- $('.body').innerHTML=title(label(s),`SYN/USD &nbsp; / &nbsp; 1 hour &nbsp; / &nbsp; January 2024 UTC &nbsp; · &nbsp; ${s.lots} lots &nbsp; · &nbsp; ${s.fee/100} bp fee`,`<a download="quantforge-${short(run)}.zip" href="${link}"><button>↓ &nbsp; Export run</button></a>`)+
- stats([['Net return',pct(m.net),tone(m.net)],['Ending NAV',usd(marks.at(-1).nav_atoms)],['Max drawdown',pct(m.drawdown),'loss'],['Sharpe ratio',m.sharpe?.toFixed(2)??'—'],['Total fees',usd(m.fees)],['Fills',m.fills]])+
- panel(`<div class="flex"><h2>Portfolio performance</h2>${legend(series)}<select aria-label="Time range" id="range"><option value="744">Full period</option><option value="336">Last 14 days</option><option value="168">Last 7 days</option></select></div><div class="chart" id="equity"></div><div class="muted">Drawdown</div><div id="dd" class="chart"></div>`)+
- panel(`<div class="tabs">${['Fills','Orders','Exposure','Settings','Manifest'].map(k=>`<button>${k}</button>`).join('')}</div><div id="details"></div>`)+
- '<details class="details"><summary>Metric definitions & assumptions</summary><p>Net return uses ending marked NAV after fees. Drawdown uses the highest NAV since inception. Sharpe uses hourly simple returns, zero risk-free rate, sample volatility and √8760. Index tracks SYN/USD from its first open without costs. Protection ±5%, previous-hour volume cap. Positions remain marked at the last close.</p></details>'
+ const change=nav.at(-1)-s.cash
+ const rows=items=>items.map(([key,value])=>`<dt>${key}</dt><dd>${value}</dd>`).join('')
+ const daily=nav.filter((v,i)=>i%24===23).map((v,i)=>v/(i?nav[i*24-1]:s.cash)-1)
+ const scale=Math.max(.00001,...daily.map(Math.abs))
+ const days=daily.map((v,i)=>`<i class="${tone(v)}" style="height:${Math.max(2,48*Math.abs(v)/scale)}%;${v>=0?'bottom':'top'}:50%" title="Jan ${i+1} · ${pct(v)}"></i>`).join('')
+ const strategy=s.strategy==='hold'?'Buy & hold':`SMA crossover <span class="config">${s.fast} / ${s.slow}</span>`
+ $('.body').innerHTML=`
+  <div class="title"><h1>${strategy}</h1>
+   <div class="actions">
+    <a class="btn" href="#compare/${run.run_id}">Compare runs</a>
+    <a class="btn" download="quantforge-${short(run)}.zip" href="${link}"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Export run</a>
+   </div>
+  </div>
+  <div class="workspace">
+   <section class="performance">
+    <div class="flex">
+     <div><small>Ending equity</small><div class="value">${usd(nav.at(-1))} <span class="${tone(change)}">${pct(m.net)}</span></div></div>
+     <div class="ranges" aria-label="Chart range">${[7,14,31].map(d=>`<button data-days="${d}">${d===31?'1M':d+'D'}</button>`).join('')}</div>
+    </div>
+    <div class="flex legendRow">${legend(series)}<span class="muted" id="period"></span></div>
+    <div class="chart" id="equity"></div>
+    <div class="flex draw"><strong>Drawdown</strong><span class="loss">Max ${pct(m.drawdown)}</span></div>
+    <div id="dd" class="chart"></div>
+   </section>
+   <section class="report">
+    <h2>Run summary</h2>
+    <dl>${rows([['Starting cash',usd(s.cash)],['Net P&L',`<span class="${tone(change)}">${change>0?'+':''}${usd(change)}</span>`],['Sharpe ratio',m.sharpe?.toFixed(2)??'—'],['Volatility',pct(m.volatility)],['Turnover',m.turnover.toFixed(2)+'×']])}</dl>
+    <div class="flex"><h3>Daily returns</h3><span class="muted">${daily.filter(v=>v>0).length} up days</span></div>
+    <div class="days">${days}</div>
+    <div class="flex"><h3>Execution</h3><a class="edit" href="#strategies/${run.run_id}">Edit inputs</a></div>
+    <dl>${rows([['Target position',s.lots+' lots'],['Fee / slippage',s.fee/100+' / '+s.slip/100+' bp'],['Total fees',usd(m.fees)],['Fills',m.fills]])}</dl>
+   </section>
+  </div>
+  <section class="panel ledger">
+   <div class="tabs">${['Fills','Orders','Exposure','Settings','Manifest'].map(k=>`<button>${k}</button>`).join('')}</div>
+   <div id="details"></div>
+  </section>
+  <details class="details"><summary>Metric definitions and assumptions</summary><p>Net return uses ending marked NAV after fees. Drawdown uses the highest NAV since inception. Sharpe uses hourly simple returns, zero risk-free rate, sample volatility and √8760. The index tracks SYN/USD from its first open without costs. Price protection is ±5%. The volume cap uses the previous hour. Positions remain marked at the last close.</p></details>`
  let peak=s.cash
  const dd=marks.map(r=>+r.nav_atoms/(peak=Math.max(peak,+r.nav_atoms))-1)
- $('#range').onchange=()=>{
-  const start=-Number($('#range').value),times=marks.slice(start).map(r=>r.event_ns)
-  chart('equity',series.map(([k,c,d])=>[k,c,d.slice(start)]),times)
-  chart('dd',[['Drawdown',pink,dd.slice(start)]],times,pct,94)
+ const ranges=document.querySelectorAll('.ranges button')
+ function redraw(days){
+  ranges.forEach(btn=>btn.setAttribute('aria-pressed',String(+btn.dataset.days===days)))
+  const start=-24*days,times=marks.slice(start).map(r=>r.event_ns)
+  $('#period').textContent=(32-days)+'–31 Jan · hourly'
+  chart('equity',series.map(([k,c,d])=>[k,c,d.slice(start)]),times,usd,268)
+  chart('dd',[['Drawdown',pink,dd.slice(start)]],times,pct,108)
  }
- $('#range').onchange()
+ ranges.forEach(btn=>btn.onclick=()=>redraw(+btn.dataset.days))
+ redraw(31)
  const buttons=document.querySelectorAll('.tabs button')
  buttons.forEach((b,i)=>b.onclick=()=>{
   buttons.forEach(x=>x.classList.toggle('chosen',x===b))
