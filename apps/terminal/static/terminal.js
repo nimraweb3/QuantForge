@@ -6,22 +6,22 @@ const pct = n => n==null?'—':(n>0?'+':'')+(100*n).toFixed(2)+'%'
 const tone = n => n<0?'loss':'gain'
 const date = n => new Date(Number(n)/1e6).toISOString().slice(5,16).replace('T',' ')
 const label = s => s.strategy==='hold'?'Buy & hold':'SMA crossover'
-const short = r => r.run_id.slice(-6)
-const name = r => label(r.spec)+' · '+r.spec.fee/100+' bp · '+short(r)
+const short = r => r.run_id.slice(-6).toUpperCase()
+const name = r => '#'+short(r)+'  '+label(r.spec)+' / '+r.spec.fee/100+' bp'
 const panel = body => '<section class="panel">'+body+'</section>'
 const stats = rows => '<div class="stats">'+rows.map(([k,v,c=''])=>`<div class="stat"><small>${k}</small><b class="${c}">${v}</b></div>`).join('')+'</div>'
 const table = (head,rows) => `<div class="scroll"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')}</tbody></table>${rows.length?'':'<p>No records in this run.</p>'}</div>`
 const title = (h,p,actions='')=>`<div class="title"><div><h1>${h}</h1><p>${p}</p></div><div class="actions">${actions}</div></div>`
 const paths = {
- runs:['Run overview','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
+ runs:['Backtests','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
  research:['Market data','M4 5v15h16 M7 14l4-5 4 3 6-8'],
  strategies:['Strategies','M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18'],
  compare:['Compare','M5 20V10h4v10z M15 20V4h4v16z'],
  lab:['Factor lab','M9 3h6 M10 3v7L4 20h16l-6-10V3 M8 14h8'],
  replay:['Replay','M4 4v6h6 M4 10a9 9 0 1 1 1 7 M11 8l5 4-5 4z'],
- agent:['Research agent','M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z']
+ agent:['Fee test','M4 6h16 M4 18h16 M8 3v6 M16 15v6']
 }
-let runs,run,bars,marks,route,timer,charts=[]
+let runs,run,bars,marks,route,timer
 const options = id => runs.map(r=>`<option value="${r.run_id}" ${r.run_id===id?'selected':''}>${name(r)}</option>`).join('')
 async function api(path,opts){
  if(snapshot){
@@ -140,7 +140,7 @@ function lab(){
 function editor(){
  const agent=route==='agent',s=run.spec
  const fields={fast:'Fast window · hours',slow:'Slow window · hours',cash:'Starting cash · cents',lots:'Target lots',fee:'Fee · ppm',slip:'Slippage · ppm',cap:'Participation · ppm',latency:'Latency · ns'}
- $('.body').innerHTML=title(agent?'Research agent':'Strategy builder',agent?'Local rule-based plan · 1 run maximum · $0 model budget':'SYN/USD · January 2024 · hourly · bar_v1')+
+ $('.body').innerHTML=title(agent?'Fee sensitivity':'Strategy builder',agent?'Compare the same inputs at a higher transaction cost':'SYN/USD · January 2024 · hourly · bar_v1')+
  (agent?panel(`<h2>Test sensitivity to higher fees</h2><p>Baseline ${name(run)} returned ${pct(run.metrics.net)} after fees. Raise the fee by 10 bp and hold other inputs constant. Review net return, turnover and drawdown in Compare. One synthetic month provides limited evidence.</p><code>Evidence · ${run.canonical}</code>`):'')+
  panel(`<form><div class="grid"><label>Template<select name="strategy"><option value="sma">SMA crossover</option><option value="hold">Buy & hold</option></select></label><label>Time in force<select name="tif"><option value="gtc">GTC</option><option value="ioc">IOC</option></select></label>${Object.entries(fields).map(([k,l])=>`<label>${l}<input required type="number" name="${k}" value="${agent&&k==='fee'?Math.min(50000,s.fee+1000):s[k]}" min="${['fee','slip'].includes(k)?0:1}"></label>`).join('')}</div><div id="preview"></div><p id="feedback"></p><button class="primary" type="submit">${snapshot?'Download run spec':agent?'Approve & run':'Run backtest'}</button></form>${snapshot?'<p>Snapshot mode. Run python demo.py for interactive execution, or pass the downloaded JSON to python python/research.py.</p>':''}`)
  const f=$('form');f.elements.strategy.value=s.strategy;f.elements.tif.value=s.tif
@@ -176,8 +176,25 @@ async function render(){
   if(!runs.length)throw Error('No published runs. Seed the workspace first.')
   run=await api('runs/'+(runs.find(r=>r.run_id===key)||runs[0]).run_id)
   marks=run.events.filter(r=>r.kind==='mark')
-  root.innerHTML=`<aside><div class="logo"><svg viewBox="0 0 32 32"><path fill="none" stroke="#35c6bc" stroke-width="4" d="M26 18a11 11 0 1 1-7-13 M7 21l8-9 5 4 9-12 M19 21l10 9"/></svg>QuantForge</div><small>Workspace</small><nav>${Object.entries(paths).map(([k,[text,d]])=>`<a class="${k===route?'active':''}" href="#${k}/${run.run_id}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${text}</a>`).join('')}</nav><hr><small>Recent runs</small>${runs.slice(0,5).map(r=>`<a class="recent" href="#runs/${r.run_id}">${r.spec.strategy.toUpperCase()} · ${short(r)} <span class="${tone(r.metrics.net)}">${pct(r.metrics.net)}</span></a>`).join('')}<div class="foot"><span class="dot"></span>${snapshot?'Saved snapshot':'Research workspace'}<p>Bar simulator · v1</p></div></aside>
-  <main><header><div class="actions"><span class="badge">SIMULATED</span><select aria-label="Selected run" id="selectRun">${options(run.run_id)}</select></div><a href="#strategies/${run.run_id}" class="desktop"><button class="primary">＋ New run</button></a></header><div class="body"></div></main>`
+  const navigation = Object.entries(paths).map(([key,[text,d]]) =>
+   `<a class="${key===route?'active':''}" href="#${key}/${run.run_id}" ${key===route?'aria-current="page"':''}>
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${text}</a>`).join('')
+  root.innerHTML=`
+   <header>
+    <a class="logo" href="#runs/${run.run_id}">
+     <svg viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 2H30L35 10 25 28H5L1 20ZM14 9L7 21H21L28 9Z"/><path fill="currentColor" d="M16 16H24L34 31H26Z"/></svg>
+     QuantForge
+    </a>
+    <nav aria-label="Research tools">${navigation}</nav>
+    <a class="primary" href="#strategies/${run.run_id}">+ New run</a>
+   </header>
+   <main>
+    <div class="subnav">
+     <div class="actions"><span class="tag">SIMULATED</span><strong>SYN/USD</strong><span>1h</span><span class="period">01–31 Jan 2024 UTC</span></div>
+     <div class="actions"><label for="selectRun">Run</label><select id="selectRun">${options(run.run_id)}</select></div>
+    </div>
+    <div class="body"></div>
+   </main>`
   $('#selectRun').onchange=e=>location.hash=route+'/'+e.target.value
   await ({runs:overview,research:market,strategies:editor,compare,agent:editor,lab,replay})[route]()
  }catch(err){root.textContent='Unable to load workspace. '+err.message}
