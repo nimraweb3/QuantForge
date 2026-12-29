@@ -50,10 +50,18 @@ async function main(){
   await p.getByText('Start simulation').click()
   await p.getByText('17 lots',{exact:true}).first().waitFor()
   assert.equal(await p.locator('#selectRun option').count(),4)
-  for (const name of ['research','strategies','lab','replay','compare','agent','runs']){
+  for (const name of ['research','strategies','lab','replay','book','compare','agent','runs']){
    const selector=['research','strategies'].includes(name)?'.explorer a':'nav a'
    await p.locator(selector+'[href^="#'+name+'"]').first().click()
    await p.locator('.page-'+name).waitFor()
+   if(name==='book'){
+    await p.locator('#advance').click()
+    assert.equal(await p.locator('#clock').inputValue(),'60')
+    assert.equal(await p.locator('.depthbar').count(),20)
+    await p.locator('#resume').click()
+    await p.waitForFunction(()=>Number(document.querySelector('#clock').value)>60)
+    await p.locator('#resume').click()
+   }
    if(name==='compare'){
     await p.locator('#returns svg').waitFor()
     await p.getByRole('button',{name:'7D'}).click()
