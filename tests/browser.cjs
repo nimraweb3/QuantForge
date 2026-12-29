@@ -50,10 +50,23 @@ async function main(){
   await p.getByText('Start simulation').click()
   await p.getByText('17 lots',{exact:true}).first().waitFor()
   assert.equal(await p.locator('#selectRun option').count(),4)
-  for (const name of ['research','strategies','lab','replay','book','compare','agent','runs']){
+  for (const name of ['research','strategies','lab','replay','book','portfolio','compare','agent','runs']){
    const selector=['research','strategies'].includes(name)?'.explorer a':'nav a'
    await p.locator(selector+'[href^="#'+name+'"]').first().click()
    await p.locator('.page-'+name).waitFor()
+   if(name==='portfolio'){
+    await p.locator('#growth svg').waitFor()
+    await p.locator('#split').press('ArrowLeft')
+    await p.getByText('20 days',{exact:true}).waitFor()
+    const href=await p.locator('#evidence').getAttribute('href')
+    const report=JSON.parse(decodeURIComponent(href.split(',')[1]))
+    assert.equal(report.training_marks,480)
+    assert.equal(report.times.length,264)
+    assert.equal(report.rows.length,4)
+    await p.locator('#beta').selectOption(await p.locator('#alpha').inputValue())
+    await p.getByText('Choose two different runs.').waitFor()
+    assert.equal(await p.locator('#evidence').getAttribute('href'),null)
+   }
    if(name==='book'){
     await p.locator('#advance').click()
     assert.equal(await p.locator('#clock').inputValue(),'60')
