@@ -91,6 +91,93 @@ function chart(id,series,times,format=usd,height=245,candles=null){
  el.onpointerleave=()=>{el.reset();peer()?.reset?.()}
 }
 const legend=series=>'<div class="keys">'+series.map(([key,color])=>`<span><i style="background:${color}"></i>${key}</span>`).join('')+'</div>'
+const amber='#ffce59', violet='#9994ff'
+const roundPrice=ticks=>Number(ticks/100).toFixed(2)
+const utcLabel=t=>new Date(+t/1e6).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
+function averages(window){
+ let sum=0
+ return bars.map((b,i)=>{
+  sum+=+b.close_ticks
+  if(i>=window)sum-=+bars[i-window].close_ticks
+  return i+1<window?null:sum/window
+ })
+}
+function priceChart(el,start,count,fills,selected,choose){
+ const data=bars.slice(start,start+count)
+ const W=Math.max(280,el.clientWidth),H=Math.max(300,el.clientHeight)
+ const plot=W-74,top=55,bottom=H-96,volumeBase=H-35,dx=plot/data.length
+ const x=i=>10+(i+.5)*dx
+ const overlays=run.spec.strategy==='hold'?[]:[run.spec.fast,run.spec.slow].map((size,i)=>({
+  label:'SMA '+size,color:i?violet:amber,values:averages(size).slice(start,start+count)
+ }))
+ const prices=data.flatMap(b=>[+b.low_ticks,+b.high_ticks]).concat(overlays.flatMap(o=>o.values.filter(v=>v!==null)))
+ const lo=Math.min(...prices),hi=Math.max(...prices),gap=Math.max(1,hi-lo)
+ const y=v=>top+14+(hi-v)*(bottom-top-30)/gap
+ const maxVol=Math.max(1,...data.map(b=>+b.volume_lots))
+ const label=(a,b,t,color='#a7b2bd',align='start')=>`<text x="${a}" y="${b}" fill="${color}" text-anchor="${align}">${t}</text>`
+ let lines='',candles='',tags=''
+ const ticks=Math.max(3,Math.floor(plot/95))
+ for(let i=0;i<ticks;i++){
+  const j=Math.floor(i*data.length/ticks)
+  lines+=`<path d="M${x(j)} ${top}V${volumeBase}" />`
+  tags+=label(Math.max(26,x(j)),H-12,utcLabel(data[j].open_ns))
+ }
+ for(let i=0;i<=6;i++){
+  const v=hi-gap*i/6
+  lines+=`<path d="M8 ${y(v)}H${plot+10}"/>`
+  tags+=label(plot+16,y(v)+4,roundPrice(v))
+ }
+ data.forEach((b,i)=>{
+  const open=y(+b.open_ticks),close=y(+b.close_ticks),color=+b.close_ticks>=+b.open_ticks?mint:pink
+  const width=Math.max(.7,dx*.71),volume=+b.volume_lots/maxVol*45
+  candles+=`<path stroke="${color}" d="M${x(i)} ${y(+b.high_ticks)}V${y(+b.low_ticks)}"/>
+   <rect x="${x(i)-width/2}" y="${Math.min(open,close)}" width="${width}" height="${Math.max(1,Math.abs(close-open))}" fill="${color}"/>
+   <rect x="${x(i)-width/2}" y="${volumeBase-volume}" width="${width}" height="${volume}" fill="${color}" opacity=".56"/>`
+ })
+ for(const o of overlays){
+  const points=o.values.map((v,i)=>v===null?'':x(i)+','+y(v)).join(' ')
+  candles+=`<polyline points="${points}" stroke="${o.color}" fill="none" stroke-width="1.7"/>`
+ }
+ const indexes=new Map(data.map((b,i)=>[b.open_ns,i]))
+ const visible=fills.filter(e=>indexes.has(e.event_ns))
+ const marks=visible.map(e=>{
+  const j=indexes.get(e.event_ns),buy=e.side==='buy',b=data[j]
+  const vertical=buy?y(+b.low_ticks)+10:y(+b.high_ticks)-10
+  return `<g data-event="${e.i}" transform="translate(${x(j)},${vertical})" class="marker">
+    <title>${e.side} ${e.quantity_lots} lots at ${usd(e.price_ticks)}</title>
+    ${e.i===selected?.i?'<circle r="9" fill="#12181e" stroke="white"/>':''}
+    <path d="M-6 5L0 -5L6 5Z" fill="${buy?mint:pink}" stroke="#0b1015" transform="rotate(${buy?0:180})"/>
+   </g>`
+ }).join('')
+ const last=data.at(-1),endPrice=y(+last.close_ticks)
+ const lastColor=+last.close_ticks>=+last.open_ticks?mint:pink
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-label="Hourly candles with simulated fills and volume">
+  <g stroke="#252d35">${lines}<path d="M7 ${bottom}H${plot+10} M7 ${volumeBase}H${plot+10}"/></g>
+  ${tags}${candles}
+  <path stroke="${lastColor}" opacity=".45" stroke-dasharray="3 4" d="M8 ${endPrice}H${plot+12}"/>
+  <rect x="${plot+10}" y="${endPrice-10}" width="61" height="20" rx="2" fill="${lastColor}"/>
+  ${label(plot+15,endPrice+4,roundPrice(last.close_ticks),'#071215')}
+  <path id="hair" stroke="#8194a6" stroke-dasharray="4 4"/>
+  ${marks}
+ </svg><div class="readout"></div><span class="volume"></span>`
+ function inspect(i){
+  const b=data[i],v=el.querySelector('.readout')
+  v.innerHTML=`<div>${['open','high','low','close'].map(k=>`${k[0].toUpperCase()} <b class="${tone(b.close_ticks-b.open_ticks)}">${roundPrice(b[k+'_ticks'])}</b>`).join('  ')} <span>${date(b.open_ns)} UTC</span></div>
+  <div>${overlays.map(o=>`<span style="color:${o.color}">━ ${o.label} ${o.values[i]==null?'—':roundPrice(o.values[i])}</span>`).join(' ')}</div>`
+  el.querySelector('.volume').textContent='Vol  '+b.volume_lots
+ }
+ inspect(data.length-1)
+ el.onpointermove=e=>{
+  const i=Math.max(0,Math.min(data.length-1,Math.floor((e.clientX-el.getBoundingClientRect().left-10)/dx)))
+  el.querySelector('#hair').setAttribute('d',`M${x(i)} ${top}V${volumeBase}`)
+  inspect(i)
+ }
+ el.onpointerleave=()=>{el.querySelector('#hair').removeAttribute('d');inspect(data.length-1)}
+ el.onclick=e=>{
+  const tag=e.target.closest('[data-event]')
+  if(tag)choose(+tag.dataset.event)
+ }
+}
 function overview(){
  const m=run.metrics,s=run.spec
  const nav=marks.map(r=>+r.nav_atoms)
