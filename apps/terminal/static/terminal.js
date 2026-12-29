@@ -1,3 +1,4 @@
+import allocation from './allocation.js'
 const $ = s => document.querySelector(s)
 const root = $('#terminal'), snapshot = window.QF
 const mint='#40dabe', pink='#ff7c83', blue='#dea860'
@@ -12,7 +13,7 @@ const panel = body => '<section class="panel">'+body+'</section>'
 const stats = rows => '<div class="stats">'+rows.map(([k,v,c=''])=>`<div class="stat"><small>${k}</small><b class="${c}">${v}</b></div>`).join('')+'</div>'
 const table = (head,rows) => `<div class="scroll"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')}</tbody></table>${rows.length?'':'<p>No records in this run.</p>'}</div>`
 const title = (h,p,actions='')=>`<div class="title"><div><h1>${h}</h1><p>${p}</p></div><div class="actions">${actions}</div></div>`
-const paths = {runs:'Research',compare:'Compare',lab:'Factor lab',replay:'Replay',book:'Book',agent:'Fee test'}
+const paths = {runs:'Research',compare:'Compare',portfolio:'Portfolio',lab:'Factor lab',replay:'Replay',book:'Book',agent:'Fee test'}
 const glyph=path=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
 const folder=glyph('M3 6h7l2 2h9v11H3z M3 11h18')
 const file=glyph('M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4')
@@ -422,6 +423,42 @@ function replay(){
  $('#play').onclick=()=>{if(timer)return stop();if(seek.value===seek.max)seek.value=0;timer=setInterval($('#step').onclick,+$('#speed').value);$('#play').textContent='Pause'}
  seek.oninput()
 }
+function portfolio(){
+ const frame=$('.body')
+ const second=runs.find(r=>r.spec.strategy!==run.spec.strategy)||runs.find(r=>r.run_id!==run.run_id)
+ if(!second){frame.innerHTML=panel('Create a second backtest to compare allocations.');return}
+ frame.innerHTML=title('Portfolio','Two strategy sleeves on SYN/USD  /  Long only  /  Passive weights after allocation',
+ '<a class="btn" id="evidence" download="allocation.json">Save analysis</a>')+
+ panel(`<div class="alloc"><label>A &nbsp;<select id="alpha">${options(run.run_id)}</select></label>
+ <label>B &nbsp;<select id="beta">${options(second.run_id)}</select></label>
+ <label>Training days &nbsp;<input id="split" type="range" min="3" max="28" value="21"></label></div>
+ <div id="fit"></div><div id="growth" class="chart"></div>`)+'<div id="holdout"></div>'
+ let request=0
+ async function update(){
+  const id=++request, keys=[$('#alpha').value,$('#beta').value], cut=24*$('#split').value
+  const fit=$('#fit'),output=$('#holdout'),growth=$('#growth'),save=$('#evidence')
+  save.removeAttribute('href')
+  try{
+   if(keys[0]===keys[1])throw Error('Choose two different runs.')
+   const pair=await Promise.all(keys.map(k=>api('runs/'+k)))
+   if(id!==request||!frame.isConnected)return
+   const [a,b]=pair.map(r=>r.events.filter(e=>e.kind==='mark'))
+   if(pair[0].dataset.sha256!==pair[1].dataset.sha256||a.some((v,i)=>v.event_ns!==b[i]?.event_ns))throw Error('Select runs with aligned data.')
+   const rows=allocation(a.map(e=>+e.nav_atoms),b.map(e=>+e.nav_atoms),cut)
+   const names=['Minimum variance','Equal weight','A only','B only']
+   const times=a.slice(cut).map(e=>e.event_ns)
+   const lines=rows.slice(0,2).map((r,i)=>[names[i],[mint,amber][i],r.curve])
+   fit.innerHTML=stats([['Training',cut/24+' days'],['Holdout starts',date(times[0])+' UTC'],['Weight A',(100*rows[0].weight).toFixed(2)+'%'],['Weight B',(100*(1-rows[0].weight)).toFixed(2)+'%'],['Holdout return',pct(rows[0].net),tone(rows[0].net)]])+
+    '<h2>Holdout growth &nbsp; / &nbsp; <span class="gain">Minimum variance</span> &nbsp; / &nbsp; <span style="color:'+amber+'">Equal weight</span></h2>'
+   chart('growth',lines,times,pct,235)
+   output.innerHTML=panel(table(['Allocation','Net return','Max drawdown','Hourly VaR 95%','Hourly CVaR 95%'],rows.map((r,i)=>[names[i],pct(r.net),pct(r.dd),pct(r.var95),pct(r.cvar)]))+
+    '<p>Weights minimize hourly variance in training. One hourly return is excluded before evaluation. Sleeve NAVs include simulated costs. No additional allocation costs or rebalancing. Tail losses are historical estimates from this synthetic holdout.</p>')
+   save.href='data:application/json,'+encodeURIComponent(JSON.stringify({model:'passive_pair_v1',runs:pair.map(r=>[r.run_id,r.canonical]),training_marks:cut,excluded_returns:1,times,names,rows}))
+  }catch(err){if(id===request){fit.textContent=err.message;growth.replaceChildren();output.replaceChildren()}}
+ }
+ $('#alpha').onchange=$('#beta').onchange=$('#split').onchange=update
+ return update()
+}
 function lab(){
  $('.body').innerHTML=title('Factor lab','Close-to-close momentum · feature available only after each close')+panel('<label>Lookback in hours<input type="range" min="2" max="96" value="24" id="lag"></label><div id="factor"></div><div id="momentum" class="chart"></div><p>Next-hour returns are evaluation labels only. Quintiles use the full sample for descriptive analysis.</p>')
  $('#lag').oninput=()=>{
@@ -521,7 +558,7 @@ async function render(){
     <div class="body page-${route}"></div>
    </main>`
   $('#selectRun').onchange=e=>location.hash=route+'/'+e.target.value
-  await ({runs:overview,research:market,strategies:editor,compare,agent:editor,lab,replay,book})[route]()
+  await ({runs:overview,research:market,strategies:editor,compare,agent:editor,lab,replay,book,portfolio})[route]()
  }catch(err){root.textContent='Unable to load workspace. '+err.message}
 }
 window.addEventListener('hashchange',render)

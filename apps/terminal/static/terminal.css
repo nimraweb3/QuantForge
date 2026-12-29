@@ -173,3 +173,9 @@ option{background:var(--box)}
 .balance div{height:4px;background:var(--mint)}
 @media(max-width:1210px){.bookgrid{display:block}}
 @media(max-width:510px){.ladders :is(td,th):last-child{display:none}}
+
+.alloc{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+.alloc label{display:flex;align-items:center;max-width:100%}
+.alloc select{min-width:0}
+nav{overflow-x:auto;gap:clamp(14px,1.8vw,32px)}
+nav a{white-space:nowrap}
