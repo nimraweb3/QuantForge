@@ -599,6 +599,50 @@ async function home(){
  }))
 }
 const brand=`<svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#155fed" d="M2 20 12 3h11L13 20l10 17H12Z"/><path fill="#083884" d="m17 20 10-17h10L27 20l10 17H27Z"/></svg>QuantForge`
+function returnMap(){
+ const host=$('#matrixDemo')
+ let previous=run.spec.cash
+ const cells=[]
+ run.events.forEach((e,i)=>{
+  if(e.kind!=='mark')return
+  const value=+e.nav_atoms/previous-1
+  cells.push({i,value,end:e.event_ns,nav:e.nav_atoms})
+  previous=+e.nav_atoms
+ })
+ const peak=Math.max(1e-9,...cells.map(c=>Math.abs(c.value)))
+ let selected=cells.findIndex(c=>Math.abs(c.value)===peak)
+ if(selected<0)selected=0
+ host.innerHTML=`<div class="mapTitle"><h3>Hourly returns</h3><span>Loss <i></i> Gain</span></div>
+ <div class="heatLayout"><div class="yAxis"><span>00h</span><span>06h</span><span>12h</span><span>18h</span></div>
+ <div id="heat" tabindex="0" role="group" aria-label="Hourly return by UTC day and hour. Use arrows to select a bar and Enter to replay.">
+ ${cells.map(c=>`<i style="background:${c.value===0?'#1d3150':'color-mix(in srgb,'+(c.value<0?'#ff846d':'#44edcb')+' '+(16+84*Math.sqrt(Math.abs(c.value)/peak))+'%,#122544)'}"></i>`).join('')}</div>
+ <div class="xAxis"><span>Jan 1</span><span>8</span><span>16</span><span>24</span><span>31</span></div></div>
+ <div class="mapRead"><output></output><a id="jump">Replay hour ${glyph('M5 12h14m-6-6 6 6-6 6')}</a></div>`
+ const grid=$('#heat'),jump=$('#jump')
+ function show(n){
+  grid.children[selected].classList.remove('picked')
+  selected=n
+  const {i,end,value,nav}=cells[n]
+  grid.children[n].classList.add('picked')
+  const details=date(end)+' UTC  ·  '+pct(value)+'  ·  '+usd(nav)
+  host.querySelector('output').textContent=details
+  grid.setAttribute('aria-description',details)
+  jump.href='#replay/'+run.run_id+'/'+i
+ }
+ function pick(e){
+  const rect=grid.getBoundingClientRect()
+  const idx=(value,size,count)=>Math.min(count-1,Math.max(0,Math.floor(value*count/size)))
+  show(24*idx(e.clientX-rect.left,rect.width,31)+idx(e.clientY-rect.top,rect.height,24))
+ }
+ grid.onpointerdown=pick
+ grid.onpointermove=e=>{if(e.pointerType==='mouse')pick(e)}
+ grid.onkeydown=e=>{
+  if(e.key==='Enter')return jump.click()
+  const step={ArrowLeft:-24,ArrowRight:24,ArrowUp:-1,ArrowDown:1}[e.key]
+  if(step){e.preventDefault();show(Math.max(0,Math.min(cells.length-1,selected+step)))}
+ }
+ show(selected)
+}
 function start(){
  const id=run.run_id,arrow=glyph('M4 12h16m-7-7 7 7-7 7'),external=glyph('M5 19 19 5M6 5h13v13')
  const repo='https://github.com/nimraweb3/QuantForge'
@@ -615,16 +659,16 @@ function start(){
  <div class="intro wrap">
   <section>
    <h1>Quantitative<br>research <em>lab.</em></h1>
-   <p>Test trading strategies on historical simulations. Trace every fill, measure risk and see what changes after fees.</p>
+   <p>Test a strategy on 744 hours of synthetic market data. Replay every fill and see how fees change the result.</p>
    <div class="calls"><a class="launch" id="enterLab" href="#home/${id}">Open the lab ${arrow}</a><button data-jump="study">Explore a backtest ${glyph('M12 4v16m-6-6 6 6 6-6')}</button></div>
   </section>
   <figure>
    <canvas id="glass" role="img" aria-label="Folded glass ring built from four-hour price changes in January 2024"></canvas>
-   <figcaption><span>Fig. 01 &nbsp; / &nbsp; SYN/USD &nbsp; · &nbsp; 4h motion</span><button id="still" aria-label="Pause sculpture">${glyph('M8 5v14m8-14v14')}</button></figcaption>
+   <figcaption><span>Fig. 01 &nbsp; / &nbsp; SYN/USD &nbsp; · &nbsp; 4h price changes</span><button id="still" aria-label="Pause sculpture">${glyph('M8 5v14m8-14v14')}</button></figcaption>
   </figure>
  </div>
  <section class="night" id="study"><div class="wrap">
-  <div class="studyIntro"><div><small>SIMULATION &nbsp; / &nbsp; JAN 2024</small><h2>Inside a backtest</h2></div>
+  <div class="studyIntro"><div><small>SYNTHETIC &nbsp; / &nbsp; JAN 2024</small><h2>Inside a backtest</h2></div>
   <select id="strategyPick" aria-label="Backtest to explore">${options(id)}</select></div>
   <div class="studyBody"><div><h3>${label(run.spec)}</h3><p>${run.spec.strategy==='hold'?'Buy once and hold through the final bar.':`Enter when the ${run.spec.fast}-hour average rises above the ${run.spec.slow}-hour average. Exit when it falls below.`} The simulation charges ${run.spec.fee/100} basis points per fill.</p>
    <dl>${[['Net return',pct(run.metrics.net)],['Max drawdown',pct(run.metrics.drawdown)],['Fills',run.metrics.fills]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
@@ -658,7 +702,7 @@ function start(){
   document.getElementById(btn.dataset.jump).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
  }
  $('#strategyPick').onchange=e=>location.hash='study/'+e.target.value
- $('#matrixDemo').innerHTML='<a href="#compare/'+id+'">Compare strategies '+arrow+'</a>'
+ returnMap()
  if(location.hash.startsWith('#study/'))$('#study').scrollIntoView()
 }
 async function render(){
