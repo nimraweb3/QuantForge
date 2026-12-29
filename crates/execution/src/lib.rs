@@ -13,9 +13,10 @@ fn adverse() {
 }
 
 use std::collections::{BTreeMap, HashSet, VecDeque};
+type Levels = BTreeMap<i64, VecDeque<(u64, u64, i64)>>;
 #[derive(Default)]
 pub struct Book {
-    levels: [BTreeMap<i64, VecDeque<(u64, u64, i64)>>; 2],
+    levels: [Levels; 2],
     seen: HashSet<u64>,
 }
 impl Book {

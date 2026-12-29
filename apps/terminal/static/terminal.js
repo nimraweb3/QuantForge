@@ -35,6 +35,7 @@ async function api(path,opts){
 }
 function chart(id,series,times,format=usd,height=245,candles=null){
  const el=$('#'+id)
+ if(!candles && window.qfChart){el.replaceChildren();return window.qfChart(el,series,times,format,height)}
  const w=Math.max(260,el.clientWidth),h=height,n=times.length
  const vals=candles?candles.flatMap(b=>[+b.high_ticks,+b.low_ticks]):series.flatMap(s=>s[2])
  const low=Math.min(...vals),high=Math.max(...vals),span=high-low||1
