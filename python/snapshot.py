@@ -42,4 +42,5 @@ for baseline in data["runs"]:
 html = html.replace('<link rel="stylesheet" href="/terminal.css">','<style>'+(web/"static/terminal.css").read_text(encoding="utf8")+'</style>')
 html = html.replace('<script type="module" src="/terminal.js"></script>', '<script>window.QF='+q.encode(data).decode()+'</script><script type="module">'+(web/"static/terminal.js").read_text(encoding="utf8")+'</script>')
 html = html.replace("import allocation from './allocation.js'", (web/"static/allocation.js").read_text(encoding="utf8").replace("export default allocation", ""))
+html = html.replace("import {mountain} from './terrain.js'", (web/"static/terrain.js").read_text(encoding="utf8").replace("export function", "function"))
 Path(".local/QuantForge.html").write_text(html,encoding="utf8")

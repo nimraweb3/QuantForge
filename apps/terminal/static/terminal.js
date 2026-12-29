@@ -1,3 +1,4 @@
+import {mountain} from './terrain.js'
 import allocation from './allocation.js'
 const $ = s => document.querySelector(s)
 const root = $('#terminal'), snapshot = window.QF
@@ -13,7 +14,7 @@ const panel = body => '<section class="panel">'+body+'</section>'
 const stats = rows => '<div class="stats">'+rows.map(([k,v,c=''])=>`<div class="stat"><small>${k}</small><b class="${c}">${v}</b></div>`).join('')+'</div>'
 const table = (head,rows) => `<div class="scroll"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')}</tbody></table>${rows.length?'':'<p>No records in this run.</p>'}</div>`
 const title = (h,p,actions='')=>`<div class="title"><div><h1>${h}</h1><p>${p}</p></div><div class="actions">${actions}</div></div>`
-const paths = {runs:'Research',compare:'Compare',portfolio:'Portfolio',lab:'Factor lab',replay:'Replay',book:'Book',agent:'Fee test'}
+const paths = {home:'Overview',runs:'Backtests',compare:'Compare',portfolio:'Portfolio',lab:'Factor lab',replay:'Replay',book:'Order book',agent:'Fee study',research:'Market data',strategies:'Builder'}
 const glyph=path=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
 const folder=glyph('M3 6h7l2 2h9v11H3z M3 11h18')
 const file=glyph('M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4')
@@ -527,10 +528,59 @@ function editor(){
   }catch(err){msg.textContent=err.message}finally{btn.disabled=false}
  }
 }
+let disposeScene=()=>{}
+function spark(values,color){
+ const lo=Math.min(...values),span=Math.max(...values)-lo||1
+ const d=values.map((v,i)=>(i?'L':'M')+(132*i/(values.length-1)).toFixed(1)+' '+(29-(v-lo)/span*26).toFixed(1)).join('')
+ return `<svg viewBox="0 0 132 32" aria-hidden="true"><path d="${d}L132 32H0Z" fill="${color}" opacity=".09"/><path d="${d}" stroke="${color}" stroke-width="1.4" fill="none"/></svg>`
+}
+async function home(){
+ const m=run.metrics,frame=$('.body'),id=run.run_id
+ const net=marks.at(-1).nav_atoms
+ const current=[run,...runs.filter(r=>r.run_id!==id)].slice(0,5)
+ frame.innerHTML=`<div class="deskTitle"><h1>Research overview</h1><span>${glyph('M4 5h16v15H4z M8 3v4m8-4v4M4 10h16')} Jan 1 – 31, 2024</span></div>
+ <section class="vista">
+ <div class="summary">
+ <div class="tagline"><i></i> SELECTED BACKTEST</div>
+ <h2>${label(run.spec)}</h2>
+ <div class="symbol">SYN/USD <em>/</em> 1h <em>/</em> ${run.spec.fee/100} bp fee</div>
+ <div class="value">${usd(net)}</div>
+ <div class="change ${tone(m.net)}">${pct(m.net)} <span>${usd(net-run.spec.cash)} P&L</span></div>
+ <a class="openRun" href="#runs/${id}">View backtest ${glyph('M4 12h16m-6-6 6 6-6 6')}</a>
+ </div>
+ <div class="terrain">
+ <div class="surfaceHead"><strong>Volatility surface</strong><select aria-label="Lookback hours" id="window">${[12,24,36,48,60,72].map(n=>`<option value="${n}" ${n===24?'selected':''}>${n}h</option>`).join('')}</select><button id="motion" aria-label="Play surface">${glyph('M7 4v16l12-8z')}</button></div>
+ <canvas id="mountain" tabindex="0" aria-label="Hourly log return volatility by date and lookback. Use arrow keys to inspect time."></canvas>
+ <div class="surfaceFoot"><span class="scale">Low <i></i> High</span><span id="sample"></span></div>
+ </div>
+ </section>
+ <section class="numbers">${[['Sharpe ratio',m.sharpe?.toFixed(2)??'—'],['Max drawdown',pct(m.drawdown)],['Annualized vol.',m.volatility==null?'—':pct(m.volatility)],['Total fills',m.fills],['Fees paid',usd(m.fees)]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</section>
+ <div class="recent"><h2>Backtests <span>${runs.length}</span></h2><a href="#compare/${id}">Compare runs ${glyph('M6 18 18 6M6 6h12v12')}</a></div>
+ <div class="runlist"></div>`
+ const scene=mountain($('#mountain'),bars,(time,n,v)=>{
+  $('#sample').textContent=date(time)+' UTC  /  '+v.toFixed(3)+'%'
+ })
+ disposeScene=scene.stop
+ $('#window').onchange=e=>scene.lookback(+e.target.value)
+ $('#motion').onclick=e=>{
+  const playing=scene.toggle()
+  e.currentTarget.innerHTML=glyph(playing?'M8 5v14m8-14v14':'M7 4v16l12-8z')
+  e.currentTarget.setAttribute('aria-label',playing?'Pause surface':'Play surface')
+ }
+ const reports=await Promise.all(current.map(r=>r===run?run:api('runs/'+r.run_id)))
+ if(!frame.isConnected)return
+ $('.runlist').innerHTML=table(['Strategy','Equity curve','Net return','Sharpe','Drawdown','Fills',''],reports.map((r,i)=>{
+  const nav=r.events.filter(e=>e.kind==='mark').map(e=>+e.nav_atoms)
+  const ink=['#b59cff','#78cfc4','#eeb280','#92aeff','#e68ba9'][i]
+  return [`<a href="#home/${r.run_id}" style="--inkRun:${ink}"><i>${glyph(r.spec.strategy==='hold'?'M4 17l6-6 4 3 6-8M14 6h6v6':'M2 13h5l3-8 4 14 3-8h5')}</i><span>${label(r.spec)}<small>${r.spec.strategy==='hold'?'Long only':r.spec.fast+' / '+r.spec.slow} &nbsp; · &nbsp; ${r.spec.fee/100} bp</small></span></a>`,
+  spark(nav.filter((_,j)=>j%5===0||j===nav.length-1),ink),`<b class="${tone(r.metrics.net)}">${pct(r.metrics.net)}</b>`,r.metrics.sharpe?.toFixed(2)??'—',pct(r.metrics.drawdown),r.metrics.fills,`<a aria-label="Inspect ${short(r)}" href="#runs/${r.run_id}">${glyph('M9 5l7 7-7 7')}</a>`]
+ }))
+}
 async function render(){
+ disposeScene();disposeScene=()=>{}
  clearInterval(timer);timer=null;window.onresize=null
  try{
-  const [page,key]=location.hash.slice(1).split('/')
+  const [page='home',key]=(location.hash.slice(1)||'home').split('/')
   route=(Object.hasOwn(paths,page)||page==='strategies'||page==='research')?page:'runs'
   runs=await api('runs');bars=await api('bars')
   if(!runs.length)throw Error('No published runs. Seed the workspace first.')
@@ -539,9 +589,10 @@ async function render(){
   const navigation=Object.entries(paths).map(([key,text])=>
    `<a class="${key===route?'active':''}" href="#${key}/${run.run_id}" ${key===route?'aria-current="page"':''}>${text}</a>`).join('')
   const link=snapshot?snapshot.exports[run.run_id]:'/v1/runs/'+run.run_id+'/export.zip'
+  root.dataset.view=route
   root.innerHTML=`
    <header>
-    <a class="logo" href="#runs/${run.run_id}">
+    <a class="logo" href="#home/${run.run_id}">
      <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9 2H22L30 10V22L26 26L30 30H21L12 21H20L22 22L24 20V12L19 8H12L7 13V20L11 24H14L20 30H9L1 22V10Z"/></svg>
      QuantForge
     </a>
@@ -558,7 +609,7 @@ async function render(){
     <div class="body page-${route}"></div>
    </main>`
   $('#selectRun').onchange=e=>location.hash=route+'/'+e.target.value
-  await ({runs:overview,research:market,strategies:editor,compare,agent:editor,lab,replay,book,portfolio})[route]()
+  await ({home,runs:overview,research:market,strategies:editor,compare,agent:editor,lab,replay,book,portfolio})[route]()
  }catch(err){root.textContent='Unable to load workspace. '+err.message}
 }
 window.addEventListener('hashchange',render)
