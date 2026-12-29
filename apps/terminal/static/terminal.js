@@ -55,7 +55,7 @@ function chart(id,series,times,format=usd,height=245,candles=null){
  for(let i=0;i<=4;i++){
   if(h<145&&i%2)continue
   let v=high-i*span/4
-  svg+=`<path stroke="#29394b" stroke-dasharray="3 4" d="M65 ${y(v)}H${w-20}"/><text y="${y(v)+4}" x="0">${format===usd?usd(Math.round(v/100)*100).split('.')[0]:format(v)}</text>`
+  svg+=`<path stroke="#29394b" stroke-dasharray="3 4" d="M65 ${y(v)}H${w-20}"/><text y="${y(v)+4}" x="8">${format===usd?usd(Math.round(v/100)*100).split('.')[0]:format(v)}</text>`
  }
  const ticks=Math.min(w<550?3:7,n>48?Math.ceil(n/24):6)
  for(let i=0;i<ticks;i++){
@@ -125,7 +125,7 @@ function priceChart(el,start,count,fills,selected,choose){
  for(let i=0;i<=6;i++){
   const v=hi-gap*i/6
   lines+=`<path d="M8 ${y(v)}H${plot+10}"/>`
-  tags+=label(plot+16,y(v)+4,roundPrice(v))
+  if(Math.abs(y(v)-y(+data.at(-1).close_ticks))>16)tags+=label(plot+16,y(v)+4,roundPrice(v))
  }
  data.forEach((b,i)=>{
   const open=y(+b.open_ticks),close=y(+b.close_ticks),color=+b.close_ticks>=+b.open_ticks?mint:pink
@@ -412,10 +412,10 @@ function editor(){
  if(route==='agent'&&snapshot)return feeStudy()
  const agent=route==='agent',s=run.spec
  const fields={fast:'Fast window · hours',slow:'Slow window · hours',cash:'Starting cash · cents',lots:'Target lots',fee:'Fee · ppm',slip:'Slippage · ppm',cap:'Participation · ppm',latency:'Latency · ns'}
- $('.body').innerHTML=title(agent?'Fee sensitivity':'Strategy builder',agent?'Compare the same inputs at a higher transaction cost':'SYN/USD · January 2024 · hourly · bar_v1')+
+ $('.body').innerHTML=title(agent?'Fee sensitivity':'Strategy builder',agent?'Compare the same inputs at a higher transaction cost':'SYN/USD · January 2024 · hourly simulation')+
  (agent?panel(`<h2>Test sensitivity to higher fees</h2><p>Baseline ${name(run)} returned ${pct(run.metrics.net)} after fees. Raise the fee by 10 bp and hold other inputs constant. Review net return, turnover and drawdown in Compare. One synthetic month provides limited evidence.</p><code>Evidence · ${run.canonical}</code>`):'')+
  panel(`<form><div class="grid"><label>Template<select name="strategy"><option value="sma">SMA crossover</option><option value="hold">Buy & hold</option></select></label><label>Time in force<select name="tif"><option value="gtc">GTC</option><option value="ioc">IOC</option></select></label>${Object.entries(fields).map(([k,l])=>`<label>${l}<input required type="number" name="${k}" value="${agent&&k==='fee'?Math.min(50000,s.fee+1000):s[k]}" min="${['fee','slip'].includes(k)?0:1}"></label>`).join('')}</div><div id="preview"></div><p id="feedback"></p><button class="primary" type="submit">${snapshot?'Download run spec':agent?'Approve & run':'Start simulation'}</button></form>${snapshot?'<p>Snapshot mode. Run python demo.py for interactive execution, or pass the downloaded JSON to python python/research.py.</p>':''}`)
- if(agent){const form=$('.body').innerHTML;feeStudy();$('.body').insertAdjacentHTML('beforeend','<div id="experiment">'+form+'</div>')}
+ if(agent){const form=$('form').outerHTML;feeStudy();$('.body').insertAdjacentHTML('beforeend',panel(form))}
  const f=$('form');f.elements.strategy.value=['hold','sma'].includes(location.hash.split('/')[2])?location.hash.split('/')[2]:s.strategy;f.elements.tif.value=s.tif
  if(agent){
   for(const field of f.elements){
@@ -424,7 +424,9 @@ function editor(){
  }
  const params=()=>Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,k in fields?Number(v):v]))
  f.oninput=()=>{
-  const p=params(),code=p.strategy==='hold'?'target = '+p.lots:`target = SMA(close, ${p.fast}) > SMA(close, ${p.slow}) ? ${p.lots} : 0`
+  const p=params()
+  for(const key of ['fast','slow'])f.elements[key].closest('label').hidden=agent||p.strategy==='hold'
+  const code=p.strategy==='hold'?'target = '+p.lots:`target = SMA(close, ${p.fast}) > SMA(close, ${p.slow}) ? ${p.lots} : 0`
   $('#preview').innerHTML='<pre>'+code+'\n// Next eligible open · fee '+p.fee/100+' bp · adverse slip '+p.slip/100+' bp</pre>'
   window.qfPreview?.($('#preview'),code)
  }
@@ -432,7 +434,12 @@ function editor(){
  f.onsubmit=async e=>{
   e.preventDefault()
   const p=params(),msg=$('#feedback'),btn=f.querySelector('button')
+  if(p.strategy==='hold'){p.fast=s.fast;p.slow=s.slow}
   if(p.fast>=p.slow){msg.textContent='Fast window must be smaller than slow.';return}
+  const limits={slow:500,cash:1e12,fee:50000,slip:50000,latency:86400000000000,cap:1000000,lots:1000000}
+  for(const [k,max] of Object.entries(limits)){
+   if(p[k]>max){msg.textContent=fields[k]+' must be at most '+max;return}
+  }
   if(snapshot){const a=document.createElement('a');a.href='data:application/json,'+encodeURIComponent(JSON.stringify(p));a.download='spec.json';a.click();return}
   btn.disabled=true
   try{
@@ -449,7 +456,7 @@ async function render(){
  clearInterval(timer);timer=null;window.onresize=null
  try{
   const [page,key]=location.hash.slice(1).split('/')
-  route=Object.hasOwn(paths,page)?page:'runs'
+  route=(Object.hasOwn(paths,page)||page==='strategies'||page==='research')?page:'runs'
   runs=await api('runs');bars=await api('bars')
   if(!runs.length)throw Error('No published runs. Seed the workspace first.')
   run=await api('runs/'+(runs.find(r=>r.run_id===key)||runs[0]).run_id)

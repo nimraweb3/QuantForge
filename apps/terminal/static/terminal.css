@@ -158,3 +158,7 @@ p{line-height:1.55;margin-top:6px}
 .matrix td i{margin-right:9px;vertical-align:middle}
 option{background:var(--box)}
 @media(max-width:620px){.comparePlot .tools{height:auto;flex-wrap:wrap;padding:10px}.comparePlot .ranges{margin-left:0}.matrix h2{font-size:13px}.matrix small{font-size:11px}#lineup{gap:5px}}
+
+#feedback:not(:empty){color:var(--red);margin:12px 0}
+.grid label{min-width:0}
+.grid input,.grid select{box-sizing:border-box;min-width:0}
