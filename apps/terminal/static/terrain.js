@@ -32,6 +32,9 @@ export function mountain(canvas,bars,report){
   return 'rgb('+palette[idx].map((c,k)=>Math.round(light*(c+(palette[idx+1][k]-c)*(t-idx)))).join(',')+')'
  }
  let W,H,frame=0,disposed=false,view=0,target=0,cursor=110,row=48,play=false,lastTick=0
+ const shades=grid.map(line=>line.map(v=>color(Math.pow(height(v),.8),1.12)))
+ const born=performance.now()
+ let sweep=motion.matches?1:0
  let three
  if(window.qfThree)window.qfThree().then(T=>{
   if(disposed)return
@@ -56,7 +59,7 @@ export function mountain(canvas,bars,report){
    }
    return [W*(.5+.413*u),H*(.65-.56*v)]
   }
-  const point=(i,j,h)=>project(2*i/(nx-1)-1,h*.78,(j/60-.5)*1.12)
+  const point=(i,j,h)=>project(2*i/(nx-1)-1,h*.78*sweep,(j/60-.5)*1.12)
   const line=(a,b)=>{ctx.moveTo(...a);ctx.lineTo(...b)}
   ctx.beginPath()
   for(let i=0;i<nx;i+=9)line(point(i,0,0),point(i,60,0))
@@ -73,7 +76,7 @@ export function mountain(canvas,bars,report){
     ctx.fillStyle='rgba(18,14,39,.66)';ctx.fill()
    }
    const grad=ctx.createLinearGradient(pts[0][0],0,pts.at(-1)[0],0)
-   for(let i=0;i<nx;i+=2)grad.addColorStop(i/(nx-1),color(Math.pow(height(grid[j][i]),.8),1.12))
+   for(let i=0;i<nx;i+=2)grad.addColorStop(i/(nx-1),shades[j][i])
    ctx.beginPath()
    for(const [x,y] of pts)ctx.lineTo(x,y)
    ctx.strokeStyle=j===row?'#ffefd9':grad
@@ -98,9 +101,11 @@ export function mountain(canvas,bars,report){
   if(disposed)return
   frame=0
   if(play&&now-lastTick>115){cursor=(cursor+1)%nx;lastTick=now}
+  sweep=motion.matches?1:1-Math.pow(1-Math.min(1,(now-born)/760),3)
+  if(play&&!motion.matches)target=.84*Math.sin(cursor/(nx-1)*Math.PI*2)
   view+=(target-view)*.12
   paint()
-  if(play||Math.abs(target-view)>.002)request()
+  if(sweep<1||play||Math.abs(target-view)>.002)request()
  }
  function request(){if(!frame)frame=requestAnimationFrame(tick)}
  const resize=new ResizeObserver(()=>{
@@ -110,10 +115,14 @@ export function mountain(canvas,bars,report){
   paint()
  })
  resize.observe(canvas)
- canvas.onpointermove=e=>{
+ request()
+ canvas.onpointerdown=canvas.onpointermove=e=>{
   if(e.pointerType==='touch'&&!e.buttons)return
   target=motion.matches?0:e.offsetX/W*2-1
-  cursor=Math.max(0,Math.min(nx-1,Math.round((e.offsetX/W-.05)/.9*(nx-1))))
+  const angle=-.39+target*.17
+  const u=(e.offsetX/W-.5)/.413
+  const x=(u-(row/60-.5)*1.12*Math.sin(angle))/Math.cos(angle)
+  cursor=Math.max(0,Math.min(nx-1,Math.round((x+1)*(nx-1)/2)))
   request()
  }
  canvas.onpointerleave=()=>{target=0;request()}
@@ -123,7 +132,7 @@ export function mountain(canvas,bars,report){
  }
  return {
   lookback(n){row=72-n;request()},
-  toggle(){play=!play;request();return play},
+  toggle(){play=!play;if(!play)target=0;request();return play},
   stop(){disposed=true;cancelAnimationFrame(frame);resize.disconnect()}
  }
 }
