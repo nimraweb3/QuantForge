@@ -31,6 +31,12 @@ with tempfile.TemporaryDirectory() as temp:
     finally:
         q.RUNS = original
 
+for baseline in data["runs"]:
+    spec = baseline["spec"]
+    matching = next(p for p in data["fees"][spec["strategy"]] if p["spec"] == spec)
+    if matching["digest"] != baseline["canonical"] or matching["metrics"] != baseline["metrics"]:
+        raise ValueError("Sweep and baseline disagree")
+
 html = html.replace('<link rel="stylesheet" href="/terminal.css">','<style>'+(web/"static/terminal.css").read_text(encoding="utf8")+'</style>')
 html = html.replace('<script type="module" src="/terminal.js"></script>', '<script>window.QF='+q.encode(data).decode()+'</script><script type="module">'+(web/"static/terminal.js").read_text(encoding="utf8")+'</script>')
 Path(".local/QuantForge.html").write_text(html,encoding="utf8")
