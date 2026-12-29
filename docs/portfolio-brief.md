@@ -9,3 +9,9 @@ Build a distinctive research overview around an interactive Three.js visualizati
 Unify the overview, backtest inspector, comparison, portfolio, factor lab, replay, exchange book and cost studies. Preserve deep links, exports, strategy editing and the Rust runner. Label the synthetic dataset and distinguish the portable report from the executable server. Use legible type, tabular figures, strong focus states and touch-friendly controls. Make the narrow layout a deliberate composition.
 
 Validate desktop and mobile in Chrome. Inspect screenshots, exercise navigation and data changes, and check the existing end-to-end tests. Document limitations. Commit each coherent change separately and publish to nimraweb3/QuantForge one commit at a time with remote verification.
+
+## Reference decisions
+
+- [Dribbble trading dashboards](https://dribbble.com/search/Trading-Dashboard) informed the split between a large visual focus and restrained navigation. Use a charcoal ground, cool lilac workspace controls and warmer highlights for the tallest ridges.
+- [QuantConnect reporting](https://www.quantconnect.com/docs/v2/cloud-platform/backtesting/report) informed the hierarchy of return, risk, cost and execution evidence. Preserve direct access to the ledger.
+- [Plotly surface plots](https://plotly.com/javascript/3d-surface-plots/) informed the use of colored contours to communicate height. Time and lookback define the two horizontal axes. Height encodes historical hourly volatility. Add a moving sample and an exact readout.

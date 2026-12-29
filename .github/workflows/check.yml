@@ -14,6 +14,7 @@ jobs:
       - run: cargo run --locked --example depth > "$RUNNER_TEMP/depth.json"
       - run: python -c "import json,os; assert json.load(open(os.environ['RUNNER_TEMP']+'/depth.json')) == json.load(open('apps/terminal/static/depth.json'))"
       - run: python python/seed.py && git diff --exit-code
+      - run: node tests/terrain.mjs
       - run: node tests/allocation.mjs
       - run: python -m unittest discover tests
       - run: python python/research.py seed && python python/snapshot.py
