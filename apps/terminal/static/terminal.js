@@ -16,26 +16,24 @@ const table = (head,rows) => `<div class="scroll"><table><thead><tr>${head.map(x
 const title = (h,p,actions='')=>`<div class="title"><div><h1>${h}</h1><p>${p}</p></div><div class="actions">${actions}</div></div>`
 const paths = {home:'Overview',runs:'Backtests',compare:'Compare',portfolio:'Portfolio',lab:'Factor lab',replay:'Replay',book:'Order book',agent:'Fee study',research:'Market data',strategies:'Builder'}
 const glyph=path=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
-const folder=glyph('M3 6h7l2 2h9v11H3z M3 11h18')
-const file=glyph('M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4')
-function explorer(){
- const group=(label,items)=>`<details open><summary>${folder}${label}</summary>${items}</details>`
- const entry=(path,title,active=false,meta='')=>`<a class="treeItem ${active?'selected':''}" href="#${path}" title="${title}">${file}<span>${title}</span>${meta}</a>`
- const row=r=>entry('runs/'+r.run_id,runLabel(r),r.run_id===run.run_id,`<b class="${tone(r.metrics.net)}">${pct(r.metrics.net)}</b>`)
- return `<aside class="explorer">
-  <div class="cap">Explorer<a href="#strategies/${run.run_id}" aria-label="Configure backtest">+</a></div>
-  ${group('Datasets',entry('research/'+run.run_id,'SYN/USD  1h',route==='research'))}
-  ${group('Strategies',['sma','hold'].map(k=>entry('strategies/'+run.run_id+'/'+k,label({strategy:k}),run.spec.strategy===k&&route!=='compare')).join(''))}
-  ${group('Backtests',runs.map(row).join(''))}
-  <div class="source">${glyph('M3 17V7l9-4 9 4v10l-9 4z M3 7l9 4 9-4 M12 11v10')}<div>Synthetic data<br><span>Jan 2024 · UTC</span></div></div>
- </aside>`
+const icons={
+ home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ runs:'M3 4v16h18M6 14l5-6 4 4 6-8',
+ compare:'M4 4v15h6V4zM14 10v9h6v-9z',
+ portfolio:'M10 3a9 9 0 1 0 11 11H10z M14 3v7h7a8 8 0 0 0-7-7z',
+ lab:'M8 3h8M10 3v7L4 20h16l-6-10V3M8 14h8',
+ replay:'M4 8a9 9 0 1 1-1 7M3 3v6h6M10 8v8l6-4z',
+ book:'M3 4h18v16H3zM12 4v16M3 9h18M3 14h18',
+ agent:'M4 20L20 4M9 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M20 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+ research:'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+ strategies:'M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18'
 }
 function runLabel(r){
  const s=r.spec
  return (s.strategy==='hold'?'Hold':'SMA '+s.fast+'/'+s.slow)+' · '+s.fee/100+' bp'
 }
 let runs,run,bars,marks,route,timer
-const options = id => runs.map(r=>`<option value="${r.run_id}" ${r.run_id===id?'selected':''}>${name(r)}</option>`).join('')
+const options = id => runs.map(r=>`<option value="${r.run_id}" ${r.run_id===id?'selected':''}>#${short(r)} ${runLabel(r)}</option>`).join('')
 async function api(path,opts){
  if(snapshot){
   if(path==='bars')return snapshot.bars
@@ -586,28 +584,30 @@ async function render(){
   if(!runs.length)throw Error('No published runs. Seed the workspace first.')
   run=await api('runs/'+(runs.find(r=>r.run_id===key)||runs[0]).run_id)
   marks=run.events.filter(r=>r.kind==='mark')
-  const navigation=Object.entries(paths).map(([key,text])=>
-   `<a class="${key===route?'active':''}" href="#${key}/${run.run_id}" ${key===route?'aria-current="page"':''}>${text}</a>`).join('')
+  const groups=[['Workspace',['home','runs','compare','portfolio']],['Research',['research','strategies','lab','agent']],['Simulation',['replay','book']]]
+  const navigation=groups.map(([name,list])=>'<small>'+name+'</small>'+list.map(key=>
+   `<a class="${key===route?'active':''}" href="#${key}/${run.run_id}" ${key===route?'aria-current="page"':''}>${glyph(icons[key])}${paths[key]}</a>`).join('')).join('')
   const link=snapshot?snapshot.exports[run.run_id]:'/v1/runs/'+run.run_id+'/export.zip'
   root.dataset.view=route
   root.innerHTML=`
    <header>
-    <a class="logo" href="#home/${run.run_id}">
-     <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9 2H22L30 10V22L26 26L30 30H21L12 21H20L22 22L24 20V12L19 8H12L7 13V20L11 24H14L20 30H9L1 22V10Z"/></svg>
-     QuantForge
-    </a>
-    <nav aria-label="Research tools">${navigation}</nav>
+    <aside class="rail">
+     <a class="logo" href="#home/${run.run_id}"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M18 1 34 10v16l-6 3.5L18 24v-6l10 5.5V13L18 7.5 8 13v11l10 5.5 3.5-2 6 3.5-9.5 5L2 27V10Z"/></svg>QuantForge</a>
+     <nav aria-label="Research tools">${navigation}</nav>
+     <div class="dataset">${glyph(icons.research)}<span>Synthetic data<small>SYN/USD &nbsp; / &nbsp; 1h</small></span></div>
+    </aside>
+    <div class="crumb">${glyph('M3 5h18v14H3z M9 5v14')} Workspace <em>/</em> <strong>${paths[route]}</strong></div>
     <div class="actions">
      <a class="btn" download="quantforge-${short(run)}.zip" href="${link}">${glyph('M12 15V3m-5 5 5-5 5 5M5 10H3v11h18V10h-2')}Export</a>
-     <a class="primary" href="#strategies/${run.run_id}"><span aria-hidden="true">▶</span> Run backtest</a>
+     <a class="primary" href="#strategies/${run.run_id}">${glyph('M12 4v16M4 12h16')} ${snapshot?'Configure':'New backtest'}</a>
     </div>
    </header>
    <main class="shell">
-    ${explorer()}
-    <div class="compact"><label for="selectRun">Simulation</label><select id="selectRun">${options(run.run_id)}</select>
-    <a href="#research/${run.run_id}">Data</a></div>
+    <div class="compact"><label for="selectRun">Backtest</label><select id="selectRun">${options(run.run_id)}</select>
+    <a href="#home/${run.run_id}">Overview</a></div>
     <div class="body page-${route}"></div>
    </main>`
+  $('nav .active')?.scrollIntoView({block:'nearest',inline:'nearest'})
   $('#selectRun').onchange=e=>location.hash=route+'/'+e.target.value
   await ({home,runs:overview,research:market,strategies:editor,compare,agent:editor,lab,replay,book,portfolio})[route]()
  }catch(err){root.textContent='Unable to load workspace. '+err.message}

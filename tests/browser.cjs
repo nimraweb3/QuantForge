@@ -56,7 +56,7 @@ async function main(){
   await p.getByText('17 lots',{exact:true}).first().waitFor()
   assert.equal(await p.locator('#selectRun option').count(),4)
   for (const name of ['research','strategies','lab','replay','book','portfolio','compare','agent','runs']){
-   const selector=['research','strategies'].includes(name)?'.explorer a':'nav a'
+   const selector='nav a'
    await p.locator(selector+'[href^="#'+name+'"]').first().click()
    await p.locator('.page-'+name).waitFor()
    if(name==='portfolio'){
