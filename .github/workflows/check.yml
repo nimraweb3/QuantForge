@@ -1,0 +1,32 @@
+name: QuantForge
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: cargo fmt --check && cargo clippy --all-targets -- -D warnings
+      - run: cargo test --locked && cargo build --release --locked
+      - run: python python/seed.py && git diff --exit-code
+      - run: python -m unittest discover tests
+      - run: python python/research.py seed && python python/snapshot.py
+      - run: node --check apps/terminal/static/terminal.js
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 python/setup_env.py && docker compose up -d --build
+      - run: |
+          for i in {1..90}; do
+            if curl -fsS http://localhost:3000/v1/runs | jq -e 'length >= 3'; then exit 0; fi
+            sleep 3
+          done
+          docker compose logs --tail 40 worker api terminal
+          exit 1
+      - if: always()
+        run: docker compose down
